@@ -2,7 +2,7 @@
 
 Load at **Phase 4** of `recast`. Static PNGs alone cannot prove senior UI/UX or frontend craft -- they miss 5px shifted table action buttons, unpaginated 100-row dumps, slow native `title=` tooltips, sluggish/jumping overlays, cramped hit boxes, and placebo buttons.
 
-**Render Pass Cap:** Keep captures tight (`1. Before` -> `Pilot check` on 1 primary route during Phase 3 for `redesign`/multi-route apps, max 1-2 tight iterations -> `2. Full After + All-Route Stateful Probes` -> `3. Post-fix verify` mandatory whenever Phase 4 or Critic requests fixes). Always wait for network data and skeletons to settle first.
+**Render Pass Cap:** Keep captures tight (`1. Before` -> `Blueprint check` on Phase 2.5 `.recast/mockups/` for `Design First` OR `Pilot check` on 1 primary route during Phase 3 for `Direct Code` redesign/multi-route apps, max 1-2 tight iterations -> `2. Full After + All-Route Stateful Probes` -> `3. Post-fix verify` mandatory whenever Phase 4 or Critic requests fixes). Always wait for network data and skeletons to settle first.
 
 ---
 
@@ -66,14 +66,15 @@ Run on the primary routes (Desktop `1440x900` + Mobile `390x844`, Light & Dark):
 
 Dispatch **at most 1** fresh read-only Critic subagent when:
 - Depth is **`redesign`** (`A`) or **`custom`** (`C`), OR
+- Workflow is **`design-first`**, OR
 - `window.__recastAudit()` or `visual-gate.mjs` returned any `FAIL`, OR
 - The user passed `--deep-critic`.
 
-**Strict Blind Handoff (Zero Builder Rationale):** Give the Critic ONLY `DESIGN.md`, Before + After screenshots, `slop-scan.mjs` Before -> After diff, and `window.__recastAudit()` JSON across all routes.
+**Strict Blind Handoff (Zero Builder Rationale):** Give the Critic ONLY `DESIGN.md`, Before + After screenshots (plus `.recast/mockups/_approved/` screenshots on `Design First` runs for **anti-drift fidelity**), `slop-scan.mjs` Before -> After diff, and `window.__recastAudit()` JSON across all routes.
 
 Require strictly **6 crisp lines**:
 1. **Disposition:** one word: `recapture | rebuild | fix | ship`
-2. **Wow / Transformation check (for `redesign`):** Would a human looking at Before vs After for 1 second feel a genuine flagship-level upgrade, or did the builder play it too safe on the old skeleton?
+2. **Wow / Transformation & Blueprint Fidelity check (for `redesign`):** Would a human looking at Before vs After for 1 second feel a genuine flagship-level upgrade (not timid tweaks on the old skeleton)? On `Design First`, does After stay faithful to the approved HTML blueprint without visual drift?
 3. **Regression check:** What did Before do better (density, scannability, contrast, above-the-fold data)? Or `None`.
 4. **AI Filler & Wave-2 Slop check:** Any duplicate nav/KPI, colored left stripe, arrow spam, 3-card grid, or generic AI tell? Or `None`.
 5. **Frontend & Table Craft check:** Any shifted row action buttons, missing pagination on long lists, inconsistent tab counts, ugly native tooltips, or accent-colored null dashes? Or `None`.
@@ -86,7 +87,7 @@ If `fix` or `rebuild`, apply all material fixes in **1 batched round**. **Strict
 ## 5. Post-Run Taste Capture & Compounding Vault Promotion Loop
 
 1. **Taste Capture (`learn-taste`):** If the user edits a value, points out a miss, or rejects a pattern after handoff, generalize to the **component-class level** (e.g., *"All conditional table row actions keep a fixed square slot"*), propose a strict 1-line rule + exact value + *why* for `DESIGN.md` (and a lint/DOM check if mechanically testable), and write only what the user confirms.
-2. **Opt-In Local Example Promotion (Never Automatic, Zero Auto-Upload):** When a `redesign` (`A`) or `custom` (`C`) run achieves a clean `ship` verdict (`dom-audit` clean with 0 issues & 0 unresolved `reviews` + `--kept dropped=0` + 4-pillar validation pass + Render #2/#3 visual check + `visual-gate.mjs PASS` or native verification + Blind Critic `ship`), offer in **1 concise line** to save the shipped `DESIGN.md` + optional local screenshot into `~/.agents/vaults/recast/shipped/<slug>/` via `node <skill-dir>/scripts/example-vault.mjs promote --opt-in ...`. Never write without explicit user opt-in, never send private assets to external services, and never upload automatically. For voluntary public contribution governance (offline draft export -> mandatory human privacy/IP/licensing/quality review -> curation & benchmarking -> tagged release), follow [`reference-vault.md`](./reference-vault.md).
+2. **Mockup Cleanup & Opt-In Local Example Promotion (Never Automatic, Zero Auto-Upload):** On `Design First` runs, ask in 1 line whether to delete `.recast/mockups/` cleanly or keep/archive it locally. When a `redesign` (`A`) or `custom` (`C`) run achieves a clean `ship` verdict (`dom-audit` clean with 0 issues & 0 unresolved `reviews` + `--kept dropped=0` + 4-pillar validation pass + Render #2/#3 visual check + `visual-gate.mjs PASS` or native verification + Blind Critic `ship`), offer in **1 concise line** to save the shipped `DESIGN.md` + optional local screenshot into `~/.agents/vaults/recast/shipped/<slug>/` via `node <skill-dir>/scripts/example-vault.mjs promote --opt-in ...`. Never write without explicit user opt-in, never send private assets to external services, and never upload automatically. For voluntary public contribution governance (offline draft export -> mandatory human privacy/IP/licensing/quality review -> curation & benchmarking -> tagged release), follow [`reference-vault.md`](./reference-vault.md).
 
 ---
 

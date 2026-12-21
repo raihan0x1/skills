@@ -39,7 +39,7 @@ export async function runRecastCoreTests() {
     console.log(`[self-test ${script}] OK (${out.split('\n').length} line(s))`);
   }
 
-  // 2. Guidance, licensing & contract checks (preserving CONSTRAINTS.md Select/pagination guards + v7 invariants)
+  // 2. Guidance, licensing & contract checks (preserving CONSTRAINTS.md Select/pagination guards + v8 invariants)
   const guide = (rel) => readFileSync(join(ROOT, 'skills/recast', rel), 'utf8');
   for (const file of ['SKILL.md', 'references/audit-and-direction.md']) {
     assert.match(guide(file), /2\. Reuse accessible house controls -> 3\. Native platform/);
@@ -47,6 +47,10 @@ export async function runRecastCoreTests() {
   assert.match(guide('SKILL.md'), /discover existing project Select.*shared UI exports and live callers/i);
   assert.match(guide('SKILL.md'), /no blanket ban, no new dependency/i);
   assert.match(guide('SKILL.md'), /One-Screen Pilot/i);
+  assert.match(guide('SKILL.md'), /Design Before Code/i);
+  assert.match(guide('SKILL.md'), /references\/design-before-code\.md/);
+  assert.match(guide('SKILL.md'), /\.recast\/mockups\//);
+  assert.match(guide('SKILL.md'), /anti-drift/i);
   assert.match(guide('SKILL.md'), /4-Pillar Validation/i);
   assert.match(guide('SKILL.md'), /never automatically uploaded or used to retrain models/i);
   assert.match(guide('SKILL.md'), /`LICENSE`.*`NOTICE\.md`/);
@@ -72,6 +76,7 @@ export async function runRecastCoreTests() {
     'skills/ask-raihan/SKILL.md',
     'skills/recast/SKILL.md',
     'skills/recast/references/audit-and-direction.md',
+    'skills/recast/references/design-before-code.md',
     'skills/recast/references/senior-craft-recipes.md',
     'skills/recast/references/stateful-qa-critic.md',
     'skills/recast/references/reference-vault.md',
@@ -82,6 +87,21 @@ export async function runRecastCoreTests() {
   }
 
   assert.match(guide('references/audit-and-direction.md'), /Trace Select imports through UI exports, wrappers and a working caller/);
+  assert.match(guide('references/audit-and-direction.md'), /Ask ONLY 3 non-overlapping human questions/);
+
+  const dbc = guide('references/design-before-code.md');
+  assert.match(dbc, /\.recast\/mockups\//);
+  assert.match(dbc, /git rev-parse --git-path info\/exclude/);
+  assert.match(dbc, /tokens\.css/);
+  assert.match(dbc, /shared\.css/);
+  assert.match(dbc, /motion\.js/);
+  assert.match(dbc, /Zero CDN/i);
+  assert.match(dbc, /defer/);
+  assert.match(dbc, /sanitized realistic placeholder/i);
+  assert.match(dbc, /dom-audit\.mjs/);
+  assert.match(dbc, /<= 6/);
+  assert.match(dbc, /> 6/);
+  assert.match(dbc, /_approved\//);
 
   const recipes = guide('references/senior-craft-recipes.md');
   assert.match(recipes, /Discover and prefer the existing accessible design-system Select[^]*If absent or unsuitable.*native `<select>` fallback \(no blanket ban, new dependency, or custom listbox\)/);
@@ -94,6 +114,7 @@ export async function runRecastCoreTests() {
   assert.match(qa, /light and dark app themes against both OS appearances, especially a light app on a dark OS/);
   assert.match(qa, /Native OS menus can be absent from DOM and page captures/);
   assert.match(qa, /4-Pillar Validation/i);
+  assert.match(qa, /anti-drift fidelity/i);
 
   const vaultDoc = guide('references/reference-vault.md');
   assert.match(vaultDoc, /Zero automatic upload, zero telemetry, zero model retraining/i);
@@ -278,6 +299,7 @@ export async function runRecastCoreTests() {
       'skills/recast/NOTICE.md',
       'skills/recast/SKILL.md',
       'skills/recast/references/audit-and-direction.md',
+      'skills/recast/references/design-before-code.md',
       'skills/recast/references/senior-craft-recipes.md',
       'skills/recast/references/stateful-qa-critic.md',
     ];

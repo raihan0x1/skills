@@ -5,7 +5,7 @@
 The MIT License in [`LICENSE`](./LICENSE) (`Copyright (c) 2026 Raihan (raihan0x1)`) applies **only to original code, scripts, tests, and documentation authored by Raihan for `recast`**, including commercial use, modification, and redistribution:
 
 - Original files authored by Raihan under `skills/recast/`:
-  - `SKILL.md` and `references/{audit-and-direction,senior-craft-recipes,stateful-qa-critic,reference-vault}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
+  - `SKILL.md` and `references/{audit-and-direction,design-before-code,senior-craft-recipes,stateful-qa-critic,reference-vault}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
   - `scripts/{slop-scan,dom-audit,vault-sync,visual-gate,example-vault,privacy-gate}.mjs` *(original zero-dependency Node scripts; ambiguous Stitch-derived fallback recipes/direction tables have been held back locally and are excluded)*
 - Recast-dedicated test, CI, and constraint artifacts in this repository:
   - `scripts/check-recast.mjs`, `scripts/test-recast-core.mjs`, `.github/workflows/recast.yml`

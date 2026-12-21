@@ -51,8 +51,8 @@ Why do AI redesigns often look "almost identical to before"? Because the agent t
    - Put visual richness into **real product data**, not chrome decoration: proportional latency/usage bar meters, crisp status rails, clean monogram/avatar chips, structured key-value cards (never repeating the exact same giant status word like `"Operational"` 4 times across sibling cards), and action-ready empty states.
 4. **Visceral First-Click Tactile Craft:**
    - The user should feel the upgrade on the very first click: sliding animated tab indicator pill, `scale(0.96)` press feedback, origin-aware smooth popovers/drawers, SVG self-drawing copy checkmarks, instant `[data-instant]` tooltips, smooth skeleton-to-content reveal, Undo toasts, and `0ms` `Cmd+K`.
-5. **Preserve Signature Anchor Fidelity (Skip Throwaway Mockups):**
-   - Describe the 3 visual worlds crisply in plain words with concrete real-world or vault pack anchors and signature colors -- do NOT burn 5k tokens hand-coding fake HTML mini-cards before editing the real app.
+5. **Preserve Signature Anchor Fidelity (Skip Multi-Option Throwaway Cards):**
+   - Describe the 3 visual worlds crisply in plain words with concrete real-world or vault pack anchors and signature colors -- do NOT burn tokens coding 3 throwaway mini-cards *before* the user picks 1 direction. Interactive vanilla HTML mockups happen in Phase 2.5 (`references/design-before-code.md`) for the single chosen direction when the user selects **Design First**.
 
 ---
 
@@ -64,16 +64,19 @@ Assume the user might be a founder, PM, designer, or busy engineer who just want
 - **Translate audit findings into plain human outcomes:**
   - BAD (jargon): *"Found unbounded `page_size: 100`, `conditional-row-action`, `41 native title=`, missing `size='icon'`, Wave-2 slop pile-up."*
   - GOOD (human): *"Tabel panjang belum ada halaman (pagination), tombol aksi di baris Default bergeser miring, tooltip lambat/buram, dan tampilan sekarang masih datar/terlalu mirip template lama."*
-- **Ask ONLY 2 non-overlapping human questions (match the user's language, or profile/session language on bare `/recast`):**
+- **Ask ONLY 3 non-overlapping human questions (match the user's language, or profile/session language on bare `/recast`):**
   1. **How bold should the visual change be?**
      - **A - Full Redesign / Bikin "WAAH" (Recommended when UI looks flat/dated):** Replace the visual look, layout rhythm, typography, and polish from the ground up while keeping 100% of features and data safe.
      - **B - Polish & Upgrade Feel (Keep Current Layout):** Keep the current colors and layout structure; fix all UX friction, alignment, pagination, smoothness, and mobile issues.
-  2. **If Full Redesign (A), pick 1 visual direction** (run `vault-sync.mjs --recommend <surface> --polarity <light|dark|both|any> --domain "<keywords>"` first; when usable local BYO vault / opt-in shipped winners exist, anchor **1 & 2** to contrasting local winners and keep **3** fresh; when no local vault exists or no local match is usable, present **1, 2 & 3** as contrasting fresh flagship worlds grounded in Sections 2-5 below, and keep **4** for user-supplied custom references):
+  2. **How should we work?**
+     - **Design First (Recommended for Full Redesign):** Build interactive HTML/CSS/JS mockups of your pages in `.recast/mockups/` first so you can click through layouts and animations and revise freely before touching app code.
+     - **Direct Code (Recommended for Polish):** Edit the real app code directly (with a 1-screen pilot on Full Redesign).
+  3. **If Full Redesign (A), pick 1 visual direction** (run `vault-sync.mjs --recommend <surface> --polarity <light|dark|both|any> --domain "<keywords>"` first; when usable local BYO vault / opt-in shipped winners exist, anchor **1 & 2** to contrasting local winners and keep **3** fresh; when no local vault exists or no local match is usable, present **1, 2 & 3** as contrasting fresh flagship worlds grounded in Sections 2-5 below, and keep **4** for user-supplied custom references):
      - **1.** Local Shipped/Vault Winner 1 *(or Sleek Dark Command Studio — Linear / Raycast)*
      - **2.** Contrasting Winner 2 *(or Crisp High-Contrast Flagship — Stripe / Vercel)*
      - **3.** Fresh Contrasting World *(Mercury / Arc / Cron vibe)*
      - **4.** Match My Own Reference *(screenshot, URL, or `DESIGN.md` I will share next)*
-     *(Optionally 1 short scope toggle only if repo has >4 routes: main screens first vs whole app.)*
+     *(On Direct Code with >4 routes, add 1 short scope toggle: main screens first vs whole app.)*
 
 ---
 

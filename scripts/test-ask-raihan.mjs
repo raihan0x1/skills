@@ -4,7 +4,7 @@
 //   2. Frontmatter & agents/openai.yaml alignment + compact router size
 //   3. Ground rules: availability-aware routing (never assume full stack), missing-skill fallback,
 //      no-skill explanation, route-only vs explicit route+execute boundary, subsequent-turn handoff
-//   4. 14 concrete routing, missing-skill & overlap scenarios (including workspace-vs-curated & Recast v7)
+//   4. 14 concrete routing, missing-skill & overlap scenarios (including workspace-vs-curated & Recast v8)
 //   5. Public repo privacy hygiene check on skills/ask-raihan/
 
 import assert from 'node:assert/strict';
@@ -150,9 +150,10 @@ const scenarios = [
     ],
   },
   {
-    name: 'S4: UI/UX redesign or polish (vault-free or local vault) -> recast v7 (auto)',
+    name: 'S4: UI/UX redesign or polish (vault-free or local vault) -> recast v8 (auto)',
     patterns: [
-      /`recast` \(v7 flagship UI\/UX redesign or craft polish — works out-of-the-box without a vault via principle-based directions/,
+      /`recast` \(v8 flagship UI\/UX redesign or craft polish — works out-of-the-box without a vault via principle-based directions/,
+      /Design Before Code vanilla HTML blueprint/,
       /1-screen pilot & iterative critique/,
       /4-pillar Flows\/A11y\/Responsive\/Perf QA/,
     ],
