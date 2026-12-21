@@ -1,6 +1,6 @@
 # Senior Design Engineering & Frontend Craft Recipes
 
-Load at **Phase 3** of `recast`. Implement these concrete recipes in the **Shared Primitive Owners** first so every screen inherits genuine senior UI/UX + Frontend Engineering craft automatically.
+Load for the **Phase 2 polish plan and Phase 3 implementation** of `recast`. Implement these concrete recipes in the **Shared Primitive Owners** first so every screen inherits genuine senior UI/UX + Frontend Engineering craft automatically.
 
 ---
 
@@ -53,6 +53,22 @@ Never use `ease-in` on UI or `transition: all` or `hover:scale-102` on cards. Al
 9. **Scoped `prefers-reduced-motion`:** Under reduced motion, retain opacity/color state feedback (`80-100ms`) and drop translate, scale, blur, and stagger.
 
 ---
+
+### E. Pick a response for a real state change
+
+Treat the examples as a menu. Define trigger → pending → success or recovery → interruption → reduced-motion behavior. Keep meaning in text, focus and accessible state even when animation is disabled.
+
+| Observed friction | Candidate response | Check in QA |
+|---|---|---|
+| A toggle, checkbox, radio, rating or slider gives no feedback | Change the state on the control. Try a subtle press and spring release or draw a check on success. | Repeated input reverses immediately. Keyboard state and label stay accurate. |
+| Sending, copying, uploading or downloading feels stuck | Swap the label in place, show measured progress when available or an indeterminate status otherwise. | Show completion only after confirmation. Exercise failure, retry and duplicate input. |
+| Loading a list shifts the layout | Reserve the final dimensions with skeletons or a local placeholder. Keep usable previous data while refreshing. | No jumping targets, fake counts or stale results after rapid searches. |
+| Expanding search, a menu, a sheet, a preview or an accordion loses context | Expand from the trigger. Try an ease-out over 200–300 ms. Keep focus and dismissal predictable. | Reverse mid-transition and use Escape. Check narrow screens, safe areas and keyboard reach. |
+| Switching tabs, grid/list, sorting or changing a chart hides what changed | Preserve the selected item and spatial origin. Try a stagger of up to 50 ms per item for a small reveal. | Never queue long cascades or delay repeated work. Check counts, focus and Back. |
+| Drag, swipe or hover hides an action | Provide visible buttons and a keyboard path for reorder, dismiss and delete. | Undo must really reverse the action. Confirm irreversible steps. Test touch and pointer exit. |
+| A form fails or saves twice | Preserve input and describe the error near its field. Use supported autofill, request guards and the existing idempotency contract where available. | Double-submit under slow network, retry safely and verify persistence. A disabled button alone cannot guarantee idempotency. |
+
+Prefer a clear endpoint over decorative motion. Reserve exaggeration, anticipation, arcs, stagger, follow-through or a celebratory effect for a meaningful, infrequent event. Skip effects that delay, distract, blur content or break reduced-motion preferences. Use safe insets on edge controls, stable tabular numbers for changing metrics and balanced line breaks for headings where helpful.
 
 ## 2. Data-Heavy Frontend Engineering Patterns (Senior FE Craft Floor)
 

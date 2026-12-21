@@ -39,7 +39,7 @@ node <skill-dir>/scripts/vault-sync.mjs --recommend <surface> \
    - Deduplicates and caps domain keyword weights so repeated/stuffed terms cannot distort ranking.
 3. **Transparent No-Vault / No-Local-Match Fallback (`references/audit-and-direction.md`):**
    - Activates automatically when no local vault exists (`no-local-vault`), when `--no-vault` is passed, or when zero usable local entries match the requested surface/polarity (`no-usable-local-match`).
-   - Rejects invalid surfaces or invalid polarities clearly (exit 2) and returns `matches: []` honestly (never disguising a stale or polarity-mismatched local pack as a match), directing Phase 2 to generate 3 contrasting fresh flagship directions from `references/audit-and-direction.md` (5 "Wow" Levers, 10 Golden Rules, Visitor Modes, OKLCH parity).
+   - Invalid surface or polarity exits with code 2. For a valid request without a usable match, `matches: []` directs Phase 2 to offer choices grounded in the audit, product constraints and any user-supplied reference. See [audit and direction](./audit-and-direction.md).
 
 ---
 
@@ -47,29 +47,24 @@ node <skill-dir>/scripts/vault-sync.mjs --recommend <surface> \
 
 A completed Recast run is **never** saved automatically. Promotion into `~/.agents/vaults/recast/shipped/<slug>/` requires:
 1. **Explicit User Opt-In (`--opt-in`):** Without `--opt-in`, `example-vault.mjs promote` runs in dry-run preview mode and writes zero files.
-2. **Quality Criteria Thresholds (`evaluateQualityGate`):**
-   - `dom_audit_pass: true`, `dom_issues_count: 0`, `unresolved_reviews_count: 0`
-   - `wiring_dropped: 0`, `wave2_pileup_files: 0`
-   - `visual_gate_verdict`: `PASS_DEFECT_GATE` or `NATIVE_VERIFIED`
-   - `critic_verdict: "ship"`
-   - 4-pillar checks green: `accessibility_pass`, `responsive_pass`, `performance_pass` all `true`
+2. **Quality criteria.** Require PASS from [Phase 4 live QA](./stateful-qa-critic.md) on the final implementation. Use the same private evidence file for promotion or offline export. Keep flow observations private. The export summarizes the count only.
 3. **Heuristic Privacy Pre-Screen:** Blocks hardcoded API keys/tokens/private keys in `DESIGN.md` or metadata before writing.
 4. **Concurrency & Overwrite Safety:** Uses an atomic single-writer lock (`.recast-catalog.lock`), stages writes before atomic rename, refuses existing slug/catalog collisions (zero silent overwrites), and rolls back only its own artifacts on failure.
 5. **Automatic Reuse Next Time:** Section E rows (`shipped/<slug>`) are parsed by `vault-sync.mjs --recommend` and prioritized on future matching projects (even for users who started with no vault — promoting their first winner creates a local starter `catalog.md`!).
 
-Example commands:
+Set `private_qa` to the path of the evidence file outside the repo before using these commands.
 ```bash
 # Dry-run preview (writes nothing)
 node <skill-dir>/scripts/example-vault.mjs promote \
   --slug ops-hud-v1 --surface dashboard --polarity dark \
   --archetype "Ops Telemetry HUD" --design-md ./DESIGN.md \
-  --evidence ./evidence.json
+  --evidence "$private_qa"
 
 # Explicit opt-in local save (zero network calls)
 node <skill-dir>/scripts/example-vault.mjs promote \
   --slug ops-hud-v1 --surface dashboard --polarity dark \
   --archetype "Ops Telemetry HUD" --design-md ./DESIGN.md \
-  --screenshot ./after-desktop.png --evidence ./evidence.json --opt-in
+  --screenshot ./after-desktop.png --evidence "$private_qa" --opt-in
 ```
 
 ---
@@ -86,7 +81,7 @@ node <skill-dir>/scripts/example-vault.mjs promote \
    ```bash
    node <skill-dir>/scripts/example-vault.mjs export-contribution \
      --slug <recipe-slug> --surface <surface> --polarity <light|dark|both> \
-     --archetype "<Name>" --design-md ./DESIGN.md --evidence ./evidence.json \
+     --archetype "<Name>" --design-md ./DESIGN.md --evidence "$private_qa" \
      --license MIT --out-dir ./proposals --confirm
    ```
    This validates metadata fields, checks quality thresholds, scans the **entire outgoing draft + metadata** with strict public pattern rules (blocking secrets, non-example emails, private IPs, local `/Users/` paths, `stitch_*` vault references, and embedded base64 images), refuses silent overwrites, and writes a local Markdown PR draft only.

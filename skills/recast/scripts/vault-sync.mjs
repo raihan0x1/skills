@@ -405,8 +405,8 @@ export function resolveRecommendations({
     fallback_guide: FALLBACK_GUIDE_DOC,
     note:
       'No usable local vault matches for surface="' + normSurface + '" polarity="' + normPolarity +
-      '" (reason=' + fallbackReason + '). Present 3 contrasting fresh flagship directions grounded in ' +
-      FALLBACK_GUIDE_DOC + ' (5 Wow Levers, 10 Golden Rules, Visitor Modes, OKLCH parity) or use a user-supplied reference.',
+      '" (reason=' + fallbackReason + '). Use the audit and interview in ' +
+      FALLBACK_GUIDE_DOC + ' and any user-supplied reference.',
   });
 
   if (noVault || !existsSync(catalogPath)) {
@@ -850,7 +850,7 @@ async function main() {
       console.log(`     DNA: ${m.dna}`);
       if (m.strip) console.log(`     Strip: ${m.strip}`);
     }
-    console.log(`\nFor Option 3 (fresh non-vault direction), use ${result.fallback_guide} (5 Wow Levers, 10 Golden Rules, Visitor Modes, OKLCH parity).`);
+    console.log(`\nUse ${result.fallback_guide} to discuss directions and trade-offs with the user.`);
     return;
   }
 

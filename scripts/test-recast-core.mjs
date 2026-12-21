@@ -87,7 +87,11 @@ export async function runRecastCoreTests() {
   }
 
   assert.match(guide('references/audit-and-direction.md'), /Trace Select imports through UI exports, wrappers and a working caller/);
-  assert.match(guide('references/audit-and-direction.md'), /Ask ONLY 3 non-overlapping human questions/);
+  const interview = guide('references/audit-and-direction.md');
+  assert.match(interview, /one decision at a time/i);
+  assert.match(interview, /benefit and drawback for each/i);
+  assert.match(interview, /no fixed question count/i);
+  assert.doesNotMatch(interview, /Ask ONLY 3/i);
 
   const dbc = guide('references/design-before-code.md');
   assert.match(dbc, /\.recast\/mockups\//);
@@ -162,8 +166,9 @@ export async function runRecastCoreTests() {
       unresolved_reviews_count: 0,
       wiring_dropped: 0,
       wave2_pileup_files: 0,
-      visual_gate_verdict: 'PASS_DEFECT_GATE',
-      critic_verdict: 'ship',
+      project_checks_pass: true,
+      rendered_ui_pass: true,
+      flows: [{ action: 'Save', expected: 'Persist', observed: 'Saved after reload', pass: true }],
       accessibility_pass: true,
       responsive_pass: true,
       performance_pass: true,
@@ -283,6 +288,9 @@ export async function runRecastCoreTests() {
       ['wave2_pileup_files', 1],
       ['visual_gate_verdict', 'FAIL_DEFECT'],
       ['critic_verdict', 'fix'],
+      ['project_checks_pass', false],
+      ['rendered_ui_pass', false],
+      ['flows', []],
       ['accessibility_pass', false],
       ['responsive_pass', false],
       ['performance_pass', false],

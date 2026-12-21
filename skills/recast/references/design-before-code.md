@@ -1,21 +1,15 @@
-# Design Before Code -- Interactive HTML Blueprint (Phase 2.5)
+# Design Before Code
 
-Load **ONLY** when the user selects **Design First** in Phase 2. Skip completely when Workflow is **Direct Code**.
+Use only for Design First. The user should try the actual proposed flow, request changes in chat, and reopen it beside the conversation. No production edits, dependency changes or edits to project design docs during review.
 
-Goal: produce a fast, interactive, 100% vanilla HTML/CSS/JS visual and motion blueprint of the redesigned app so the user can click through real pages, test Light/Dark themes and animations, and revise freely before any production framework code is touched.
+## 1. Keep review files local
 
----
+Work from the project root. Use a fresh private folder under `.recast/mockups/<run-id>/r01/` for each run and a new sibling for each revision. Never reuse or clear an old folder. Check for symlink escapes before writing. In Git, check `git check-ignore` and resolve the local exclusion file with `git rev-parse --git-path info/exclude`. If necessary, append `/.recast/mockups/` once to the local exclude file, preserving existing entries. Verify the result. Never stage previews, expose actual records, use external hosting or change tracked ignore files for a preview.
 
-## 1. Workspace Hygiene & Folder Layout
-
-Save all generated mockups in `.recast/mockups/` at the repository root. When inside a git repo, resolve the local exclude file path with `git rev-parse --git-path info/exclude` and append `.recast/` (only if not already listed) so standard clones and git worktrees both stay clean without touching tracked `.gitignore` (skip if not a git repo). Stay inside the workspace so sandboxed agents work cleanly.
-If `.recast/mockups/` already exists from a prior run, confirm with the user before replacing it, and always clear stale files inside `.recast/mockups/_approved/` before capturing new approved shots.
-*(Note: `slop-scan.mjs` automatically ignores dot-prefixed directories like `.recast/`, so mockups never pollute `--before`/`--kept` snapshots.)*
-
-Use a **zero-CDN, offline-ready shared vanilla architecture** so editing one token or animation updates every page simultaneously and maps 1:1 to Phase 3 Shared Primitives:
+For a single screen, open directly on the proposed interface in a self-contained `index.html` with inline styles and classic scripts. Make the proposed task usable immediately. For multiple routes, share local assets so a change to one token or animation applies everywhere.
 
 ```text
-.recast/mockups/
+.recast/mockups/<run-id>/r01/
 ├── index.html      # Hub navigator linking every page + route status & batch overview
 ├── tokens.css      # OKLCH Light + Dark parity tokens, on-stage tokens, type scale, spacing, radii
 ├── shared.css      # App shell, layout primitives, buttons, tables, forms, modals, --ease-out, @starting-style
@@ -24,36 +18,43 @@ Use a **zero-CDN, offline-ready shared vanilla architecture** so editing one tok
 ```
 
 **Strict mockup rules:**
-- **Zero CDN, classic `<script defer>`, & zero network fetches:** Link only sibling files (`./tokens.css`, `./shared.css`, and classic `<script src="./motion.js" defer></script>` -- never `type="module"`, never `fetch()`, and never `cdn.tailwindcss.com`) so every page works identically over `file://` double-click and local HTTP servers.
+- **Zero CDN and zero network requests.** Use inline assets or sibling files. Load shared JavaScript with a classic `<script src="./motion.js" defer></script>`. Avoid module loading and `fetch()`. Test over `file://` so double-clicking the entry also works.
 - **Sanitized realistic product truth:** Populate pages with authentic navigation labels, layout density, table columns, and sanitized realistic placeholder values adapted from the Phase 1 repo audit (never lorem ipsum, never invented marketing filler, never Wave-2 slop pile-ups, and never live user PII, secrets, or tokens).
-- **Live craft & motion feel:** Wire the real core interactions that fit the product's Visitor Mode from `DESIGN.md` -- Light/Dark toggle (`color-scheme`), `scale(0.96)` button press (`150ms --ease-out`), origin-aware `@starting-style` popovers/modals/drawers, sliding active tab indicator, instant `[data-instant]` tooltips, SVG self-drawing checkmark on copy/checkbox, input clear dissolve, skeleton reveal, and `Cmd+K` when `Operate >= 4` routes. Keep niche animations contextual to actual widgets in the app.
+- **Live craft & motion feel:** Wire the real core interactions that fit the product's Visitor Mode from the agreed brief -- Light/Dark toggle (`color-scheme`), `scale(0.96)` button press (`150ms --ease-out`), origin-aware `@starting-style` popovers/modals/drawers, sliding active tab indicator, instant `[data-instant]` tooltips, SVG self-drawing checkmark on copy/checkbox, input clear dissolve, skeleton reveal, and `Cmd+K` when `Operate >= 4` routes. Keep niche animations contextual to actual widgets in the app.
 - **Preserve product semantics:** Keep required confirmation flows (`ConfirmDialog` for payments, approvals, irreversible ops), table action slot alignment, and pagination geometry visible in the mockup so slicing inherits honest UX.
 
 ---
 
 ## 2. Page Coverage & Large-App Batching
 
-- **Small & medium apps (`<= 6` routes/pages):** Generate **100% of pages** (`index.html` + every `<page>.html` sharing `tokens.css`, `shared.css`, `motion.js`) in a single pass.
+- **Small and medium projects (`<= 6` routes).** Build every in-scope page in one pass. Add the navigation hub only for multiple routes.
 - **Large apps (`> 6` routes/pages):** Group routes by module or layout archetype (e.g., *Core/Dashboard*, *Data/Tables*, *Forms/Settings*, *Auth/Public*) and work in batches:
-  1. **Batch 1 (`4-6` core & unique-pattern pages + shared CSS/JS):** Cover every distinct layout archetype, shell, primary table/form, modal/drawer, and signature motion. List all remaining grouped routes clearly in `index.html`.
+  1. **Batch 1 (`4-6` core & unique-pattern pages + shared CSS/JS):** Cover every distinct layout archetype, shell, primary table/form, modal/drawer, and signature motion where applicable. List all remaining grouped routes clearly in `index.html`.
   2. Review and lock the visual direction, tokens, shell, and motion with the user on Batch 1 first so major layout changes never trigger rework across 15+ files.
-  3. Once Batch 1 clicks, ask the user whether to **generate Batch 2+ HTML for the remaining pages** (full 100% HTML coverage) or **start slicing all pages immediately** using the locked blueprint.
+  3. Once Batch 1 clicks, ask the user whether to **generate Batch 2+ HTML for the remaining pages** (full 100% HTML coverage) or **explicitly approve implementation of all remaining routes** using the locked blueprint.
 
 ---
 
-## 3. Pre-Check, Preview & Open Revision Loop
+## 3. Open the revision
 
-1. **Automated Pre-Check Before Hand-Off:** Serve `.recast/mockups/` locally (or open in a local browser session) and run `node <skill-dir>/scripts/dom-audit.mjs --print` on the generated HTML pages across Desktop (`1440x900`) and Mobile (`390x844`) in Light and Dark. Fix any horizontal overflow, `low-contrast-control`, clipped topbar, or misaligned table actions **before** showing the mockup to the user.
-2. **Present for Interactive Review:** Open `index.html` (via embedded/local browser or clickable local link), summarize the pages and interactive animations ready to test, and **STOP** for user review.
-3. **Fast Open Revision Loop:** Apply every user revision directly in `.recast/mockups/` (`tokens.css` / `shared.css` for global palette, spacing, or motion tweaks; specific `<page>.html` for layout/copy changes), re-run the quick `dom-audit.mjs` check on touched pages, and iterate as many rounds as the user wants until they explicitly approve (**"Approve" / "Gas slicing"**).
-4. **Lock the Approved Blueprint:** Clear any stale files in `.recast/mockups/_approved/`, then capture settled screenshots of the approved primary mockup screens (Desktop + Mobile, active themes) inside `.recast/mockups/_approved/` so Phase 4's Blind Critic can verify **anti-drift visual fidelity** between the approved HTML and the sliced app.
+1. Open the local entry in a test browser. Evaluate the IIFE printed by `node <skill-dir>/scripts/dom-audit.mjs --print` on desktop and mobile, light and dark. Exercise the core path, links, keyboard, interrupted motion and empty/error states. Resolve layout and contrast defects. This is a prototype check only.
+2. Pick **one** available surface below, honoring the user's preference. Always give a clickable absolute file link, revision, suggested action and known simulation limits. Keep chat and preview visible together where possible.
 
----
+| Environment | How to open |
+|---|---|
+| Orca with a bundled CLI | Run `node "<skill-dir>/scripts/preview.mjs" ".recast/mockups/<run-id>/r01/index.html" --orca`. The helper uses `ORCA_CLI_COMMAND` to open a new browser pane on the right. Keep its returned page ID. Check the loaded title or a unique control on that page. |
+| Claude or Codex with an embedded preview | Use the same command with `--describe` to obtain the encoded file URL, then open it in the host's own side panel if it supports local HTML and relative assets. Use the actual available preview tool. Never upload files to get a preview. |
+| Local terminal or unavailable embedded preview | Omit flags to request the default browser via macOS `open`, Linux `xdg-open` or the Windows URL handler. If Orca refuses a local URL or cannot split, use this fallback once. |
+| Remote, headless or opener unavailable | Use `--describe` and give the local path plus a way to open the whole folder on the user's machine. A `link-only` result means no browser was launched. |
 
-## 4. Slicing Handoff & Post-Ship Cleanup
+A launch request does not prove the user sees the page. On error give the path and reason. Avoid duplicate tabs and do not replace a user's unrelated browser page.
 
-- **Blueprint Only (Never Copy-Paste Raw HTML):** In Phase 3, treat `.recast/mockups/` as the locked **visual and motion specification** alongside `DESIGN.md`. Translate `tokens.css` and motion rules into the app's Shared Primitives first (Step 3.1), then slice each route onto the project's real framework components, existing accessible Select/controls, live API hooks, async race guards, form validation, `ConfirmDialog`, pagination, and fixed-slot table actions (`slop-scan.mjs --kept` stays `dropped=0`).
-- **Post-Ship Lifecycle (Phase 4 Step 5):** After Phase 4 reaches a clean `ship` verdict, ask the user in 1 line whether to **delete `.recast/mockups/` cleanly** (recommended default) or **keep/archive it** locally (or promote `DESIGN.md` + verified screenshots opt-in via `example-vault.mjs promote --opt-in`).
+## 4. Revise and hand off
+
+- Invite the user to try a concrete task, then ask what to revise or whether to implement this revision. Wait. Never interpret silence, preview generation, a design preference or a prototype check as implementation approval.
+- For each change, preserve previous work, including user edits. Copy only the editable local assets to a new revision, update the affected screens and shared files, and rerun the checks. State what changed and why. Reuse the same preview pane. In Orca get the new URL with `--describe`, confirm the pinned tab still shows this run, then use the bundled CLI's `goto --page <id> --url <url> --json`. If the tab has been repurposed, create a new preview. Offer another revision or implementation.
+- After **explicit approval of this revision for implementation**, record the revision, scope, approved interactions and outstanding limitations under its own `_approved/` directory. Revisions invalidate earlier approval. When asked for a prototype only, deliver it and stop.
+- Translate the approved design into project primitives and real data, then go directly to Phase 4. Leave review files local unless the user requests cleanup.
 
 ---
 

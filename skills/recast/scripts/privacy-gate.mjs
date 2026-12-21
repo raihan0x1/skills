@@ -164,33 +164,42 @@ export function validateMetadataFields({ slug, surface, polarity, archetype, dom
   };
 }
 
+/** @param {Record<string, unknown>} [evidence] */
 export function evaluateQualityGate(evidence = {}) {
   const passed = [];
   const failed = [];
-  const check = (ok, id, failMsg) => {
-    if (ok) passed.push(id);
-    else failed.push(id + ': ' + failMsg);
-  };
+  let defect = false;
+  function check(id, ok, broken = false) {
+    (ok ? passed : failed).push(id);
+    if (broken) defect = true;
+  }
+  const text = value => typeof value === 'string' && value.trim().length > 0;
+  const data = evidence && typeof evidence === 'object' && !Array.isArray(evidence) ? evidence : {};
+  for (const id of ['dom_audit_pass', 'project_checks_pass', 'rendered_ui_pass', 'accessibility_pass', 'responsive_pass', 'performance_pass']) {
+    check(id, data[id] === true, data[id] === false);
+  }
+  for (const id of ['dom_issues_count', 'unresolved_reviews_count', 'wiring_dropped', 'wave2_pileup_files']) {
+    const count = data[id];
+    check(id, count === 0, id !== 'unresolved_reviews_count' && typeof count === 'number' && Number.isInteger(count) && count > 0);
+  }
+  const flows = Array.isArray(data.flows) ? data.flows : [];
+  check('flows', flows.length > 0 && flows.every(flow =>
+    text(flow?.action) && text(flow.expected) && text(flow.observed) && flow.pass === true
+  ), flows.some(flow => flow?.pass === false));
 
-  check(evidence.dom_audit_pass === true, 'dom_audit_pass', 'dom_audit_pass must be true');
-  check(evidence.dom_issues_count === 0, 'dom_issues_count', 'expected 0 DOM issues, got ' + evidence.dom_issues_count);
-  check(evidence.unresolved_reviews_count === 0, 'unresolved_reviews_count', 'expected 0 unresolved reviews, got ' + evidence.unresolved_reviews_count);
-  check(evidence.wiring_dropped === 0, 'wiring_dropped', 'expected wiring_dropped === 0, got ' + evidence.wiring_dropped);
-  check(evidence.wave2_pileup_files === 0, 'wave2_pileup_files', 'expected 0 Wave-2 slop pile-up files, got ' + evidence.wave2_pileup_files);
-  check(
-    evidence.visual_gate_verdict === 'PASS_DEFECT_GATE' || evidence.visual_gate_verdict === 'NATIVE_VERIFIED',
-    'visual_gate_verdict',
-    'expected PASS_DEFECT_GATE or NATIVE_VERIFIED, got ' + String(evidence.visual_gate_verdict || 'missing'),
-  );
-  check(evidence.critic_verdict === 'ship', 'critic_verdict', 'expected Blind Critic verdict "ship", got ' + String(evidence.critic_verdict || 'missing'));
-  check(evidence.accessibility_pass === true, 'accessibility_pass', 'accessibility validation must pass');
-  check(evidence.responsive_pass === true, 'responsive_pass', 'responsive validation must pass');
-  check(evidence.performance_pass === true, 'performance_pass', 'performance validation must pass');
-
+  // Old reports can supply negative evidence, never a substitute for live checks.
+  if ('critic_verdict' in data) check('critic_verdict', data.critic_verdict === 'ship');
+  if ('visual_gate_verdict' in data) check('visual_gate_verdict', data.visual_gate_verdict === 'PASS_DEFECT_GATE' || data.visual_gate_verdict === 'NATIVE_VERIFIED');
+  for (const id of ['blocked', 'unverified']) {
+    if (id in data) check(id, Array.isArray(data[id]) && data[id].length === 0);
+  }
+  const blocked = Array.isArray(data.blocked) && data.blocked.some(text);
+  const verdict = defect ? 'FAIL' : blocked ? 'BLOCKED' : failed.length ? 'UNVERIFIED' : 'PASS';
   return {
-    eligible: failed.length === 0,
+    verdict,
+    eligible: verdict === 'PASS',
     self_reported_input: true,
-    note: 'Evaluates caller-supplied evidence JSON against required thresholds; reviewers must independently confirm checks before public curation.',
+    note: 'Evaluates supplied evidence only. Reviewers must confirm the actual checks before public curation.',
     passed_criteria: passed,
     failed_criteria: failed,
   };

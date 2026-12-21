@@ -466,7 +466,7 @@ export function scanDir(targetDir) {
     root,
     ui_file_count: files.length,
     route_page_count: routePageCount,
-    audit_mode: files.length < 40 ? 'inline (<40 files, 0 Phase-1 subagents)' : '1-scout-subagent (>=40 files)',
+    audit_mode: files.length < 40 ? 'inline' : 'group by shared owner',
     design_md_present: designMdPresent,
     token_files: tokenFiles.sort(),
     shared_primitive_owners: sharedPrimitiveOwners,
@@ -502,12 +502,11 @@ export function defaultSnapshotPath(targetDir) {
 }
 
 export function diffKept(beforeSnap, current, { allowDirMismatch = false } = {}) {
-  if (
-    !allowDirMismatch &&
-    beforeSnap.root &&
-    current.root &&
-    resolve(beforeSnap.root) !== resolve(current.root)
-  ) {
+  const fields = ['hrefs', 'testids', 'names', 'ids'];
+  if (typeof beforeSnap?.root !== 'string' || !beforeSnap.root.trim() || fields.some(k =>
+    !Array.isArray(beforeSnap.wiring?.[k]) || beforeSnap.wiring[k].some(x => typeof x !== 'string')
+  )) throw new Error('Invalid wiring snapshot. Supply the original --before output.');
+  if (!allowDirMismatch && resolve(beforeSnap.root) !== resolve(current.root)) {
     throw new Error(
       `SNAPSHOT DIR MISMATCH: snapshot is for "${beforeSnap.root}" but current scan is "${current.root}". ` +
       `Do not share a global /tmp/recast-before.json across parallel runs; omit the path ("--before" / "--kept") to auto-isolate per repo (or pass --allow-dir-mismatch).`
@@ -516,8 +515,8 @@ export function diffKept(beforeSnap, current, { allowDirMismatch = false } = {})
   const dropped = {};
   let totalBefore = 0;
   let totalDropped = 0;
-  for (const k of ['hrefs', 'testids', 'names', 'ids']) {
-    const prev = beforeSnap.wiring?.[k] || [];
+  for (const k of fields) {
+    const prev = beforeSnap.wiring[k];
     const now = new Set(current.wiring[k]);
     totalBefore += prev.length;
     const missing = prev.filter((x) => !now.has(x));
@@ -642,9 +641,10 @@ function main() {
   const allowDirMismatch = args.includes('--allow-dir-mismatch');
   const asJson = args.includes('--json');
 
+  if (beforePath && keptPath) throw new Error('Run --before and --kept separately.');
   const report = scanDir(target);
   if (beforePath) {
-    writeFileSync(beforePath, JSON.stringify(report, null, 2));
+    writeFileSync(beforePath, JSON.stringify(report, null, 2), { flag: 'wx', mode: 0o600 });
     report.snapshot_path = beforePath;
   }
 
@@ -662,6 +662,7 @@ function main() {
       process.exit(2);
     }
     report.kept_check = kept;
+    if (kept.dropped_count > 0) process.exitCode = 1;
   }
 
   if (asJson) {
@@ -704,7 +705,6 @@ function main() {
       console.log(`  Wiring --kept: ${kept.preserved}/${kept.total_before} preserved (dropped=${kept.dropped_count})`);
       if (kept.dropped_count > 0) {
         console.log('  DROPPED WIRING:', JSON.stringify(kept.dropped));
-        process.exitCode = 1;
       }
     }
   }

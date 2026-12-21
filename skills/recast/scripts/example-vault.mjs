@@ -342,7 +342,7 @@ export function exportPublicContribution({
     '- **DOM Audit:** pass=' + evidence.dom_audit_pass + ', issues=' + evidence.dom_issues_count + ', unresolved_reviews=' + evidence.unresolved_reviews_count,
     '- **Wiring Preservation:** dropped=' + evidence.wiring_dropped,
     '- **Anti-Slop:** wave2_pileup_files=' + evidence.wave2_pileup_files,
-    '- **Visual Gate & Blind Critic:** visual_gate=' + evidence.visual_gate_verdict + ', critic=' + evidence.critic_verdict,
+    '- **Live QA:** verdict=' + quality.verdict + ', tested flows=' + evidence.flows.length,
     '- **4-Pillar Validation:** accessibility=' + evidence.accessibility_pass + ', responsive=' + evidence.responsive_pass + ', performance=' + evidence.performance_pass,
     '- **Automated Pattern Pre-Screen:** 0 known-pattern hits on complete draft (heuristic only; manual privacy & IP audit still required)',
     '',
@@ -406,10 +406,10 @@ function runSelfTest() {
 
     const goodEv = {
       dom_audit_pass: true, dom_issues_count: 0, unresolved_reviews_count: 0, wiring_dropped: 0,
-      wave2_pileup_files: 0, visual_gate_verdict: 'PASS_DEFECT_GATE', critic_verdict: 'ship',
+      wave2_pileup_files: 0, project_checks_pass: true, rendered_ui_pass: true, flows: [{ action: 'Save', expected: 'Updated', observed: 'Updated after reload', pass: true }],
       accessibility_pass: true, responsive_pass: true, performance_pass: true,
     };
-    const badEv = { ...goodEv, visual_gate_verdict: 'FAIL_TOO_TIMID', unresolved_reviews_count: 1 };
+    const badEv = { ...goodEv, rendered_ui_pass: false, unresolved_reviews_count: 1 };
 
     const privClean = scanPrivacy(readFileSync(cleanDesign, 'utf8'), { strictPublic: true });
     const privLeaky = scanPrivacy(readFileSync(leakyDesign, 'utf8'), { strictPublic: true });
@@ -539,7 +539,7 @@ if (isCli) {
       const res = evaluateQualityGate(JSON.parse(readFileSync(evPath, 'utf8')));
       if (asJson) console.log(JSON.stringify(res, null, 2));
       else {
-        console.log('Quality threshold check (self-reported): ' + (res.eligible ? 'MEETS THRESHOLDS' : 'REJECTED'));
+        console.log('Quality threshold check (self-reported): ' + res.verdict);
         console.log('  Note: ' + res.note);
         for (const f of res.failed_criteria) console.log('  - ' + f);
       }

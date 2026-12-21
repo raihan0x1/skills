@@ -8,7 +8,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const md = readFileSync(join(root, 'skills/ask-raihan/SKILL.md'), 'utf8');
+const md = ['SKILL.md', 'references/examples.md'].map(file =>
+  readFileSync(join(root, 'skills/ask-raihan', file), 'utf8')).join('\n');
 const yaml = readFileSync(join(root, 'skills/ask-raihan/agents/openai.yaml'), 'utf8');
 const home = homedir();
 

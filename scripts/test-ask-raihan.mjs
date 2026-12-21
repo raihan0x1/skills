@@ -4,7 +4,7 @@
 //   2. Frontmatter & agents/openai.yaml alignment + compact router size
 //   3. Ground rules: availability-aware routing (never assume full stack), missing-skill fallback,
 //      no-skill explanation, route-only vs explicit route+execute boundary, subsequent-turn handoff
-//   4. 14 concrete routing, missing-skill & overlap scenarios (including workspace-vs-curated & Recast v8)
+//   4. 14 concrete routing, missing-skill & overlap scenarios (including workspace-vs-curated & Recast)
 //   5. Public repo privacy hygiene check on skills/ask-raihan/
 
 import assert from 'node:assert/strict';
@@ -19,7 +19,8 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const ASK_MD_PATH = join(ROOT, 'skills/ask-raihan/SKILL.md');
 const ASK_YAML_PATH = join(ROOT, 'skills/ask-raihan/agents/openai.yaml');
 
-const md = readFileSync(ASK_MD_PATH, 'utf8');
+const router = readFileSync(ASK_MD_PATH, 'utf8');
+const md = router + readFileSync(join(ROOT, 'skills/ask-raihan/references/examples.md'), 'utf8');
 const yaml = readFileSync(ASK_YAML_PATH, 'utf8');
 
 // 1. Live drift & invocation parity
@@ -104,14 +105,16 @@ try {
 assert.match(md, /^---\nname:\s*ask-raihan\n/m);
 assert.match(md, /^disable-model-invocation:\s*true$/m);
 assert.match(yaml, /allow_implicit_invocation:\s*false/);
-const lineCount = md.trim().split('\n').length;
+const lineCount = router.trim().split('\n').length;
 assert(lineCount <= 75, `ask-raihan/SKILL.md should stay compact as a Layer-0 router (got ${lineCount} lines)`);
 console.log(`[router mechanics] OK (${lineCount} lines)`);
 
 // 4. Ground Rules: availability-aware routing, missing-skill fallback, no-skill explanation, route-only boundary
 assert.match(md, /without assuming every user shares the same collection/i);
-assert.match(md, /Check availability without bloat; never assume the full stack is installed/i);
-assert.match(md, /Stay \*\*0-tool\*\* when the task needs \*\*No skill\*\* OR the best match is an `\(auto\)` skill already visible/i);
+assert.match(router, /automatic setup.*first use/i);
+assert.match(router, /only (?:real |direct )?substitutes/i);
+assert.match(router, /0-tool.*No skill/i);
+assert.match(router, /setup-required/);
 assert.match(md, /Missing-skill rule:[\s\S]*Never recommend an uninstalled skill as ready to run[\s\S]*\(not installed — optional\)/i);
 assert.match(md, /Explain clearly when no skill is needed[\s\S]*1-line CSS\/copy\/label tweaks[\s\S]*No skill needed — ask directly[\s\S]*brief 1-line reason/i);
 assert.match(md, /Route only, never execute/);
@@ -131,7 +134,7 @@ console.log('[ground rules, cross-agent docs & anti-snooping boundaries] OK');
 const scenarios = [
   {
     name: 'S1: Simple question / 1-line CSS or copy tweak -> No skill needed + 1-line reason',
-    patterns: [/No skill needed — ask directly/, /\*\*No skill needed\*\* \(1-line CSS\/copy\/label tweak\)/, /plus a 1-line reason why/],
+    patterns: [/No skill needed — ask directly/, /\*\*No skill needed\*\* \(1-line CSS\/copy\/label tweak\)/, /plus a brief 1-line reason why/],
   },
   {
     name: 'S2: Uninstalled curated skill -> installed fallback or No skill needed + optional note',
@@ -150,11 +153,11 @@ const scenarios = [
     ],
   },
   {
-    name: 'S4: UI/UX redesign or polish (vault-free or local vault) -> recast v8 (auto)',
+    name: 'S4: UI/UX redesign or polish (vault-free or local vault) -> recast (auto)',
     patterns: [
-      /`recast` \(v8 flagship UI\/UX redesign or craft polish — works out-of-the-box without a vault via principle-based directions/,
-      /Design Before Code vanilla HTML blueprint/,
-      /1-screen pilot & iterative critique/,
+      /`recast` \(UI\/UX redesign or craft polish with or without a vault/,
+      /Design Before Code with an editable HTML preview/,
+      /polish plan.*Direct Code/,
       /4-pillar Flows\/A11y\/Responsive\/Perf QA/,
     ],
   },
@@ -216,4 +219,5 @@ const privacy = scanPathPrivacy(join(ROOT, 'skills/ask-raihan'), { strictPublic:
 assert.equal(privacy.ok, true, `Privacy check failed on skills/ask-raihan: ${JSON.stringify(privacy.blocking)}`);
 console.log(`[privacy hygiene] OK (${privacy.files_scanned} files clean)`);
 
+await import('./test-curation.mjs');
 console.log('test-ask-raihan PASSED');

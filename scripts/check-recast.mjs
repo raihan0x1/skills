@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { runWorkflowTests } from './test-recast-flow.mjs';
 import { runRecastCoreTests } from './test-recast-core.mjs';
 
 const run = (...args) => execFileSync(process.execPath, args, { encoding: 'utf8' });
@@ -10,6 +11,7 @@ await runRecastCoreTests();
 const probe = run(dir + '/dom-audit.mjs', '--print');
 const browser = await chromium.launch();
 try {
+  await runWorkflowTests(browser, probe);
   for (const theme of ['light', 'dark']) {
     for (const width of [390, 1440]) {
       const page = await browser.newPage({ viewport: { width, height: 844 } });
