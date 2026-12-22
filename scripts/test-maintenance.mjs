@@ -33,7 +33,7 @@ function run(args, input = undefined, error = undefined) {
 function skill(name, body, pack = 'pack') {
   const dir = join(repo, pack, 'skills', name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: Test ${name}\n---\n${body}\n`);
+  writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name} # manifest\ndescription: Test ${name}\n---\n${body}\n`);
   return dir;
 }
 
@@ -46,9 +46,18 @@ function commit(message) {
 try {
   for (const dir of [repo, bin, shared]) mkdirSync(dir, { recursive: true });
   // Redirect Git's network boundary to a real, two-revision local repository.
+  // Also prove lazy promisor `read-tree -u` inherits user HOME / GIT_CONFIG_GLOBAL (not /dev/null).
   tool('git', `#!/bin/sh
 PATH="${env.PATH}"
 export GIT_ALLOW_PROTOCOL=file
+case " $* " in
+  *" read-tree "*" -u "*)
+    if [ "$HOME" != "${home}" ] || [ "$GIT_CONFIG_GLOBAL" != "${env.GIT_CONFIG_GLOBAL}" ]; then
+      echo "read-tree -u stripped user git config" >&2
+      exit 99
+    fi
+    ;;
+esac
 exec git -c url."file://${repo}".insteadOf=https://github.com/team/tools.git "$@"
 `);
   git('init', '-q');

@@ -6,14 +6,14 @@ The MIT License in [`LICENSE`](./LICENSE) (`Copyright (c) 2026 Raihan (raihan0x1
 
 - Original files authored by Raihan under `skills/recast/`:
   - `SKILL.md` and `references/{audit-and-direction,design-before-code,senior-craft-recipes,stateful-qa-critic,reference-vault}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
-  - `scripts/{slop-scan,dom-audit,vault-sync,visual-gate,example-vault,privacy-gate,preview}.mjs` *(original zero-dependency Node scripts; ambiguous Stitch-derived fallback recipes/direction tables have been held back locally and are excluded)*
+  - `scripts/{slop-scan,dom-audit,vault-sync,example-vault,privacy-gate,preview}.mjs` *(original zero-dependency Node scripts; ambiguous Stitch-derived fallback recipes/direction tables have been held back locally and are excluded)*
 - Recast-dedicated test, CI, and constraint artifacts in this repository:
   - `scripts/check-recast.mjs`, `scripts/test-recast-core.mjs`, `scripts/test-recast-flow.mjs`, `.github/workflows/recast.yml`
   - Only the `# Recast pagination` section of `CONSTRAINTS.md` (authored for Recast pagination checks; excluding any general or non-Recast repository constraints)
 
 **Explicitly excluded from `skills/recast/LICENSE`:**
 - Repository-level files such as `AGENTS.md` and general non-Recast sections of `README.md`.
-- Other skills and unrelated files in `raihan0x1/skills` (including `skills/ask-raihan/`, `scripts/check-drift.mjs`, `scripts/test-ask-raihan.mjs`, and `scripts/test-curation.mjs`), whose license status is unchanged unless separately licensed by the author.
+- Other skills and unrelated files in `raihan0x1/skills` (including `skills/ask-raihan/` and `scripts/{check-drift,test-ask-raihan,test-curation,test-maintenance}.mjs`, which are separately licensed under [`skills/ask-raihan/LICENSE`](../ask-raihan/LICENSE)).
 - Third-party adapted portions listed in Sections 2–4 below, which retain their original licenses.
 - External third-party skill repositories referenced in documentation or installed separately via a skills CLI.
 - Any machine-local BYO Reference Vault (`~/.agents/vaults/recast/`).

@@ -8,6 +8,7 @@ import { digest } from './inventory.mjs';
 export const shared = join(homedir(), '.agents', 'skills');
 export const lock = join(dirname(shared), '.skill-lock.json');
 export const slug = /^[a-z0-9][a-z0-9._-]*$/i;
+export const pathPart = /^(?!\.git$)\.?[a-z0-9][a-z0-9._-]*$/i;
 const sha = /^[0-9a-f]{40}$/;
 export const folderHash = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const manifest = /(?:^|\/)SKILL\.md$/;
@@ -18,7 +19,7 @@ export function requireValue(ok, message) {
 
 // Compare raw bytes, executable bits and untracked files with the CLI's Git tree ID.
 function objectId(type, bytes) {
-  return createHash('sha1').update(`${type} ${bytes.length}\0`).update(bytes).digest();
+  return createHash('sha1').update(type + ' ' + bytes.length + '\0').update(bytes).digest();
 }
 
 export function treeId(dir) {
@@ -30,14 +31,14 @@ export function treeId(dir) {
     requireValue(folder || file.isFile(), 'Links and special files need manual review');
     const mode = folder ? '40000' : lstatSync(path).mode & 0o111 ? '100755' : '100644';
     const id = folder ? Buffer.from(treeId(path), 'hex') : objectId('blob', readFileSync(path));
-    return { key: Buffer.from(name + (folder ? '/' : '')), bytes: Buffer.concat([Buffer.from(`${mode} ${name}\0`), id]) };
+    return { key: Buffer.from(name + (folder ? '/' : '')), bytes: Buffer.concat([Buffer.from(mode + ' ' + name + '\0'), id]) };
   });
   entries.sort((a, b) => a.key.compare(b.key));
   return objectId('tree', Buffer.concat(entries.map(e => e.bytes))).toString('hex');
 }
 
 export function git(dir, ...args) {
-  const network = args[0] === 'fetch';
+  const network = args[0] === 'fetch' || (args.includes('read-tree') && args.includes('-u'));
   return execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, timeout: 60000, maxBuffer: 32 * 1024 * 1024,
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
     env: { PATH: process.env.PATH, HOME: network ? homedir() : dir,
@@ -67,12 +68,12 @@ function inspect(dir, source, entries, installed) {
   requireValue(source.split('/').length === 2 && source.split('/').every(s => slug.test(s)), 'Invalid GitHub source');
   for (const [name, s] of entries) {
     requireValue(s.sourceType === 'github' && slug.test(name) && sha.test(s.commit) && folderHash.test(s.skillFolderHash)
-      && typeof s.skillPath === 'string' && manifest.test(s.skillPath) && s.skillPath.split('/').every(p => slug.test(p)),
+      && typeof s.skillPath === 'string' && manifest.test(s.skillPath) && s.skillPath.split('/').every(p => pathPart.test(p)),
     'Expected GitHub paths, commit and folder hashes in the global lock');
   }
   mkdirSync(dir);
   git(dir, 'init', '-q', '--bare');
-  git(dir, 'remote', 'add', 'origin', `https://github.com/${source}.git`);
+  git(dir, 'remote', 'add', 'origin', 'https://github.com/' + source + '.git');
   const bases = [...new Set(entries.map(([, s]) => s.commit))];
   git(dir, 'fetch', '-q', '--depth=1', '--no-tags', '--filter=blob:none', 'origin', 'HEAD', ...bases);
   const commit = git(dir, 'rev-parse', 'FETCH_HEAD').trim();
@@ -96,7 +97,7 @@ function inspect(dir, source, entries, installed) {
     skills.push({ name, source, path, commit, baseline, hash, status, ref: s.ref, installMode: s.installMode });
   }
   for (const path of files.keys()) {
-    if (!manifest.test(path) || tracked.has(path) || ![...roots].some(root => path.startsWith(root))) continue;
+    if (!manifest.test(path) || tracked.has(path) || dirname(path) === '.' || ![...roots].some(root => path.startsWith(root))) continue;
     const name = basename(dirname(path));
     const status = [...previous.values()].some(tree => tree.has(path)) ? 'available' : 'new';
     skills.push({ name, source, path, commit, hash: files.get(dirname(path))?.id,

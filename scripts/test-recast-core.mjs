@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Zero-dependency test suite for Recast core behavior:
-//   1. All 5 bundled script self-tests
+//   1. All 4 bundled script self-tests
 //   2. Documentation, licensing & contract assertions (including CONSTRAINTS.md Select/pagination guards)
 //   3. No-vault fallback, strict surface/polarity validation & domain token dedup
 //   4. Stale/empty/non-image local catalog handling & opt-in local promotion -> reuse round-trip
@@ -33,7 +33,7 @@ const spawnNode = (args, { env = process.env } = {}) =>
 
 export async function runRecastCoreTests() {
   // 1. All bundled script self-tests
-  const scripts = ['dom-audit', 'slop-scan', 'vault-sync', 'visual-gate', 'example-vault'];
+  const scripts = ['dom-audit', 'slop-scan', 'vault-sync', 'example-vault'];
   for (const script of scripts) {
     const out = runNode(join(SCRIPTS_DIR, `${script}.mjs`), '--self-test').trim();
     console.log(`[self-test ${script}] OK (${out.split('\n').length} line(s))`);
@@ -256,18 +256,7 @@ export async function runRecastCoreTests() {
     assert.equal(existsSync(join(liveVault, 'shipped', 'rejected-run')), false);
 
     // External transmission fail-closed gates (even with an API key present in env!)
-    const fakeKeyEnv = { ...process.env, TYPESAFE_API_KEY: 'test-dummy-key-never-sent', RECAST_ALLOW_EXTERNAL_VISION: '' };
-    const dummyImg = join(work, 'sample-light.png');
-    writeFileSync(dummyImg, 'not-uploaded');
-    const vgGated = await spawnNode(
-      [join(SCRIPTS_DIR, 'visual-gate.mjs'), 'triage', dummyImg],
-      { env: fakeKeyEnv },
-    );
-    assert.equal(vgGated.code, 0);
-    const vgOut = JSON.parse(vgGated.stdout);
-    assert.equal(vgOut.mode, 'native');
-    assert.equal(vgOut.external_upload_gated, true);
-
+    const fakeKeyEnv = { ...process.env, TYPESAFE_API_KEY: 'test-dummy-key-never-sent' };
     const stitchDir = join(work, 'gated-stitch');
     mkdirSync(join(stitchDir, 'demo_pack'), { recursive: true });
     writeFileSync(join(stitchDir, 'demo_pack', 'screen.png'), 'not-uploaded');

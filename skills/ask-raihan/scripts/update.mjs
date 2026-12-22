@@ -40,8 +40,8 @@ function select(audit, input, options) {
 function prepare(work, candidate) {
   const { source, commit, path, name, hash } = candidate;
   const home = mkdtempSync(join(work, 'install-'));
-  const target = dirname(path) === '.' ? `${source}@${commit}` :
-    `https://github.com/${source}/tree/${commit}/${dirname(path)}`;
+  const target = dirname(path) === '.' ? source + '@' + commit :
+    'https://github.com/' + source + '/tree/' + commit + '/' + dirname(path);
   try {
     execFileSync('npx', ['--offline', '--no-install', 'skills', 'add', target, '--skill', name, '-g',
       '-a', ...agents, '--symlink', '-y', '--no-config', '--no-telemetry'], {
@@ -50,7 +50,7 @@ function prepare(work, candidate) {
       stdio: 'pipe', timeout: 120000,
     });
   } catch {
-    throw new Error(`Skills CLI could not stage ${name}. Check the cached CLI and repository access`);
+    throw new Error('Skills CLI could not stage ' + name + '. Check the cached CLI and repository access');
   }
   const staged = join(home, '.agents', 'skills', name);
   const receipt = JSON.parse(readFileSync(join(home, '.agents', '.skill-lock.json'), 'utf8'));
@@ -83,7 +83,7 @@ function publish(work, ready, lockHash, options) {
       const previous = Object.hasOwn(state.skills, name) ? state.skills[name] : null;
       if (previous) {
         requireValue(previous.installMode !== 'copy' && treeId(dest) === baseline,
-          `Edited or copied skill: ${name}`);
+          'Edited or copied skill: ' + name);
         const saved = join(backup, name);
         renameSync(dest, saved);
         undo.push(() => renameSync(saved, dest));
@@ -118,7 +118,7 @@ function publish(work, ready, lockHash, options) {
     return { status: 'setup-required', updated: ready.map(r => r.name), backup };
   } catch (error) {
     for (const restore of undo.reverse()) {
-      try { restore(); } catch { throw new Error(`Restore interrupted. Recover from ${backup}`); }
+      try { restore(); } catch { throw new Error('Restore interrupted. Recover from ' + backup); }
     }
     throw error;
   } finally {

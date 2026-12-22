@@ -150,6 +150,7 @@ skillspector scan \
 
 ## Licenses
 
-The [Recast MIT license](./skills/recast/LICENSE) covers Raihan's original Recast contributions and the specific tests, CI and documentation listed in [NOTICE.md](./skills/recast/NOTICE.md). Ask Raihan and unrelated repository files fall outside that scope.
+- **Ask Raihan** — Raihan's original `ask-raihan` skill and its test/drift scripts are covered by the [Ask Raihan MIT license](./skills/ask-raihan/LICENSE).
+- **Recast** — Raihan's original Recast contributions and the specific tests, CI and documentation listed in [NOTICE.md](./skills/recast/NOTICE.md) are covered by the [Recast MIT license](./skills/recast/LICENSE). Adapted material keeps its original terms; see the [credits and modification notices](./skills/recast/NOTICE.md) for CC BY 4.0, Apache 2.0 and MIT sources, and the [bundled Apache 2.0 license](./skills/recast/LICENSES/Apache-2.0.txt).
 
-Adapted material keeps its original terms. See the [credits and modification notices](./skills/recast/NOTICE.md) for CC BY 4.0, Apache 2.0 and MIT sources, and the [bundled Apache 2.0 license](./skills/recast/LICENSES/Apache-2.0.txt).
+Unrelated repository files and external third-party skills referenced in the docs remain outside these scoped licenses under their own terms.

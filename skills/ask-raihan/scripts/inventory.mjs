@@ -14,7 +14,7 @@ function optional(read, fallback) {
 }
 
 function textFile(file) {
-  if (!lstatSync(file).isFile()) throw new Error(`Expected a regular file: ${file}`);
+  if (!lstatSync(file).isFile()) throw new Error('Expected a regular file: ' + file);
   return readFileSync(file, 'utf8');
 }
 
@@ -24,7 +24,7 @@ function fingerprint(dir, body, policy) {
     const entries = optional(() => readdirSync(join(dir, path), { withFileTypes: true }), []);
     for (const entry of entries) {
       if (entry.name.startsWith('.') || ['node_modules', '__pycache__'].includes(entry.name)) continue;
-      const child = join(path, entry.name);
+      const child = join(path, entry.name).replace(/\\/g, '/');
       if (child === 'SKILL.md' || child === 'agents/openai.yaml') continue;
       if (entry.isDirectory()) walk(child);
       else if (entry.isFile()) files.push(JSON.stringify([child, digest(readFileSync(join(dir, child)))]));
@@ -54,7 +54,7 @@ export function inventory(agent, plugins) {
 
   function collect(root, scope, plugin = '') {
     const names = optional(() => readdirSync(root), null);
-    if (!names && plugin) throw new Error(`Missing plugin skills directory for ${plugin}`);
+    if (!names && plugin) throw new Error('Missing plugin skills directory for ' + plugin);
     for (const folder of (names || []).sort()) {
       if (folder.startsWith('.')) continue;
       const path = join(root, folder);
@@ -64,10 +64,10 @@ export function inventory(agent, plugins) {
       const file = join(dir, 'SKILL.md');
       const body = optional(() => textFile(file), null);
       if (body === null) continue;
-      if (!body.trim()) throw new Error(`Empty skill: ${file}`);
+      if (!body.trim()) throw new Error('Empty skill: ' + file);
       seen.add(dir);
       const header = body.match(/^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/)?.[1] || '';
-      const name = header.match(/^name:[ \t]*['"]?([\w.:-]+)['"]?[ \t]*(?:#.*)?$/m)?.[1] || basename(path);
+      const name = header.match(/^name:[ \t]*[\x27\x22]?([\w.:-]+)[\x27\x22]?[ \t]*(?:#.*)?$/m)?.[1] || basename(path);
       if (name === 'ask-raihan') continue;
       const yaml = optional(() => textFile(join(dir, 'agents/openai.yaml')), '');
       const manual = /^disable-model-invocation:[ \t]*true\b/im.test(header)

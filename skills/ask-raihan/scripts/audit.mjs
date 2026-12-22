@@ -2,11 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { digest, inventory } from './inventory.mjs';
-import { git, requireValue, shared, slug, treeId, trees } from './catalog.mjs';
+import { git, pathPart, requireValue, shared, slug, treeId, trees } from './catalog.mjs';
 
 function stage(repo, candidate, dir) {
   const { name, hash } = candidate;
-  requireValue(candidate.path.split('/').every(part => slug.test(part)), 'Unsupported upstream path');
+  requireValue(candidate.path.split('/').every(part => pathPart.test(part)), 'Unsupported upstream path');
   const files = trees(repo, hash);
   for (const [path, { mode }] of files) {
     requireValue(['100644', '100755', '040000'].includes(mode) &&
@@ -20,7 +20,7 @@ function stage(repo, candidate, dir) {
   const body = readFileSync(join(dir, 'SKILL.md'), 'utf8');
   const header = body.match(/^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/)?.[1];
   const names = header?.match(/^name:.*$/gm);
-  requireValue(names?.length === 1 && names[0].match(/^name:[ \t]*['"]?([\w.-]+)['"]?[ \t]*$/)?.[1] === name,
+  requireValue(names?.length === 1 && names[0].match(/^name:[ \t]*[\x27\x22]?([\w.-]+)[\x27\x22]?[ \t]*(?:#.*)?$/)?.[1] === name,
     'Missing, ambiguous or renamed skill manifest');
   return [...files].filter(([, f]) => f.mode !== '040000').map(([path]) => path);
 }

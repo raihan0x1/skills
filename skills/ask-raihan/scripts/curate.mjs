@@ -36,7 +36,7 @@ function validate(groups, excluded, ids) {
       requireValue(label(provisional) && trials === undefined, 'Give one specific reason a comparison is pending');
     } else {
       requireValue(Array.isArray(trials) && trials.length && unique(trials.map(t => t.task)),
-        `Overlapping providers for ${job} need common trials or a provisional reason`);
+        'Overlapping providers for ' + job + ' need common trials or a provisional reason');
       for (const trial of trials) {
         fields(trial, ['task', 'criteria', 'results']);
         const { task, criteria, results } = trial;
@@ -57,7 +57,7 @@ function validate(groups, excluded, ids) {
     requireValue(ids.has(row.id) && !covered.has(row.id) && label(row.why), 'Invalid, duplicate or routed exclusion');
     covered.add(row.id);
   }
-  requireValue(covered.size === ids.size, `Incomplete review: ${covered.size}/${ids.size}. Classify all skills`);
+  requireValue(covered.size === ids.size, 'Incomplete review: ' + covered.size + '/' + ids.size + '. Classify all skills');
 }
 
 function readProfile(path) {

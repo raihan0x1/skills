@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Deterministic regression test suite for `skills/ask-raihan`:
-//   1. Drift & invocation-mode parity (live machine + simulated empty/minimal/partial/drifted collections)
+//   1. Drift & invocation-mode parity (repo-isolated + simulated empty/minimal/partial/drifted collections)
 //   2. Frontmatter & agents/openai.yaml alignment + compact router size
 //   3. Ground rules: availability-aware routing (never assume full stack), missing-skill fallback,
 //      no-skill explanation, route-only vs explicit route+execute boundary, subsequent-turn handoff
@@ -23,11 +23,11 @@ const router = readFileSync(ASK_MD_PATH, 'utf8');
 const md = router + readFileSync(join(ROOT, 'skills/ask-raihan/references/examples.md'), 'utf8');
 const yaml = readFileSync(ASK_YAML_PATH, 'utf8');
 
-// 1. Live drift & invocation parity
-const drift = checkAskRaihanDrift();
+// 1. Repo-isolated drift & invocation parity (run `node scripts/check-drift.mjs` directly to cross-check live machine installs)
+const drift = checkAskRaihanDrift({ skillsDir: null, pluginsDir: null });
 assert.equal(drift.ok, true, `check-drift failed:\n${drift.errors.join('\n')}`);
 assert.equal(drift.referenced_count, CURATED_STACK.size - 1, 'every curated skill except ask-raihan itself must be mapped');
-console.log(`[drift & invocation parity] OK (${drift.referenced_count} curated skills, ${drift.live_checked_count} live checked)`);
+console.log(`[drift & invocation parity] OK (${drift.referenced_count} curated skills, repo-isolated)`);
 
 // 2. Simulated user collection diversity tests (empty CI, minimal 2-skill user, custom workspace overlap, drifted local mode)
 const work = mkdtempSync(join(tmpdir(), 'ask-raihan-collections-'));
@@ -223,10 +223,13 @@ for (const sc of scenarios) {
 }
 console.log(`[routing scenarios] OK (${scenarios.length}/${scenarios.length} scenarios verified)`);
 
-// 6. Privacy hygiene on skills/ask-raihan/
+// 6. License scope & privacy hygiene on skills/ask-raihan/
+const askLicense = readFileSync(join(ROOT, 'skills/ask-raihan/LICENSE'), 'utf8');
+assert.match(askLicense, /applies ONLY to original files authored by Raihan\s+for the `ask-raihan` skill/i);
+assert.match(askLicense, /MIT License/);
 const privacy = scanPathPrivacy(join(ROOT, 'skills/ask-raihan'), { strictPublic: true });
 assert.equal(privacy.ok, true, `Privacy check failed on skills/ask-raihan: ${JSON.stringify(privacy.blocking)}`);
-console.log(`[privacy hygiene] OK (${privacy.files_scanned} files clean)`);
+console.log(`[license & privacy hygiene] OK (${privacy.files_scanned} files clean)`);
 
 await import('./test-curation.mjs');
 await import('./test-maintenance.mjs');
