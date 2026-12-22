@@ -8,7 +8,7 @@ node "<skill-dir>/scripts/curate.mjs" save --agent codex < "$private_decisions"
 node "<skill-dir>/scripts/curate.mjs" routes --agent codex
 ```
 
-Supply each additional **enabled** plugin with `--plugin name=/absolute/path/to/skills` using its host-provided location. Never infer activation from a plugin cache. Do not guess remote providers. Shared lock metadata identifies the source when available. The same folder linked into several roots is one candidate. Distinct copies retain separate IDs. Resolve shadowing or unavailable dependencies against host policy before comparing. Mark unavailable entries as excluded with a reason. If a host exposes a skill without readable files, note it separately as blocked.
+Supply each additional **enabled** plugin with `--plugin name=/absolute/path/to/skills` using its host-provided location. Never infer activation from a plugin cache. Do not guess remote providers. Shared lock metadata identifies the source when available. Workspace discovery walks up from the workspace root through ancestor directories below `$HOME`, closest first, without treating `$HOME` itself as a workspace root. The same folder linked into several roots is one candidate. Distinct copies retain separate IDs. Resolve shadowing or unavailable dependencies against host policy before comparing. Mark unavailable entries as excluded with a reason. If a host exposes a skill without readable files, note it separately as blocked.
 
 ## Read, group, compare
 

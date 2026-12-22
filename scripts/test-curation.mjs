@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const root = mkdtempSync(join(tmpdir(), 'ask-raihan-'));
+const outside = mkdtempSync(join(tmpdir(), 'ask-raihan-outside-'));
 const workspace = join(root, 'workspace');
 const script = resolve(import.meta.dirname, '../skills/ask-raihan/scripts/curate.mjs');
 const options = {
@@ -17,9 +18,9 @@ const file = (path, content) => {
 };
 const skill = (path, name, mode = '') => file(join(path, 'SKILL.md'),
   `---\nname: ${name}\n${mode}\n---\nReview ${name}\n`);
-function run(action, input, fail, agent = 'codex', extra = []) {
+function run(action, input, fail, agent = 'codex', extra = [], cwd = workspace) {
   const result = spawnSync(process.execPath, [script, action, '--agent', agent, ...extra], {
-    ...options, encoding: 'utf8', input: JSON.stringify(input),
+    ...options, cwd, encoding: 'utf8', input: JSON.stringify(input),
   });
   if (fail) {
     assert.equal(result.status, 1);
@@ -141,7 +142,88 @@ try {
   file(scan.profile, '');
   run('routes', undefined, /JSON/);
   assert.equal(readFileSync(scan.profile).length, 0);
-  console.log('[curation] inventory, comparison, reuse, refresh, isolation and write conflicts OK');
+
+  // Ancestor workspace discovery under $HOME stops before $HOME and preserves closest-first precedence
+  rmSync(join(global, 'references/new.md'));
+  const work = join(root, 'Work');
+  const childRepo = join(work, 'Repo');
+  const opsSource = join(work, 'shared-context/skills/team-ops');
+  const sharedAlias = join(work, 'shared-context/skills/shared-alias');
+  mkdirSync(childRepo, { recursive: true });
+  file(join(work, '.agent'), 'regular file, not a directory');
+  skill(opsSource, 'team-ops');
+  mkdirSync(join(work, '.agents/skills'), { recursive: true });
+  mkdirSync(join(work, '.claude/skills'), { recursive: true });
+  symlinkSync(opsSource, join(work, '.agents/skills/team-ops'), 'dir');
+  symlinkSync(opsSource, join(work, '.claude/skills/team-ops'), 'dir');
+  skill(join(work, '.claude/skills/work-claude-only'), 'work-claude-only');
+  // $HOME projectDir must never be collected as workspace (neither from child nor from $HOME itself)
+  skill(join(root, '.agent/skills/home-agent-dir'), 'home-agent-dir');
+  skill(join(root, '.opencode/skills/home-opencode-dir'), 'home-opencode-dir');
+
+  // From $HOME itself, $HOME/.agents/skills stays shared and $HOME projectDirs are not workspace skills
+  const homeScan = run('scan', undefined, null, 'antigravity', [], root);
+  assert.equal(homeScan.profile, join(root, '.agents/ask-raihan/antigravity.json'));
+  assert(!homeScan.skills.some(s => s.scope === 'workspace'));
+  assert(!homeScan.skills.some(s => s.name === 'home-agent-dir'));
+  assert.equal(homeScan.skills.find(s => s.name === 'review').scope, 'shared');
+
+  // From $HOME/Work/Repo with no direct .agents/skills, ancestor team-ops is discovered as workspace
+  assert.equal(run('routes', undefined, null, 'codex', [], childRepo).status, 'setup-required');
+  const ancestorScan = run('scan', undefined, null, 'codex', [], childRepo);
+  assert.notEqual(ancestorScan.profile, base.profile);
+  assert.equal(ancestorScan.skills.find(s => s.name === 'review').scope, 'shared');
+  const inheritedOps = ancestorScan.skills.find(s => s.name === 'team-ops');
+  assert(inheritedOps && inheritedOps.scope === 'workspace' && inheritedOps.provider === 'workspace');
+  assert.deepEqual(ancestorScan.skills.filter(s => s.review).map(s => s.name), ['team-ops']);
+  assert.deepEqual(ancestorScan.groups.map(g => g.job), defaults.map(g => g.job));
+  assert.equal(run('save', {
+    snapshot: ancestorScan.snapshot,
+    groups: [{ job: 'team-ops', members: [inheritedOps.id], pick: inheritedOps.id, why: 'Work ancestor runbook' }],
+  }, null, 'codex', [], childRepo).jobs, 3);
+  const childRoutes = run('routes', undefined, null, 'codex', [], childRepo);
+  assert.equal(childRoutes.status, 'ready');
+  assert.equal(childRoutes.routes.find(r => r.job === 'team-ops').pick.scope, 'workspace');
+  assert.equal(readFileSync(base.profile, 'utf8'), original);
+
+  // Antigravity sees ancestor .agents/skills/team-ops, skips $HOME/.agent/skills and Work/.claude/skills;
+  // Claude Code deduplicates symlinked Work/.agents/skills + Work/.claude/skills to one team-ops
+  const agAncestor = run('scan', undefined, null, 'antigravity', [], childRepo);
+  assert.deepEqual(agAncestor.skills.filter(s => s.scope === 'workspace').map(s => s.name), ['team-ops']);
+  assert(!agAncestor.skills.some(s => s.name === 'home-agent-dir'));
+  const claudeAncestor = run('scan', undefined, null, 'claude-code', [], childRepo);
+  assert.deepEqual(claudeAncestor.skills.filter(s => s.scope === 'workspace').map(s => s.name).sort(),
+    ['team-ops', 'work-claude-only']);
+  const ocAncestor = run('scan', undefined, null, 'opencode', [], childRepo);
+  assert(!ocAncestor.skills.some(s => s.name === 'home-opencode-dir'));
+
+  // Closest-first precedence on shared symlink target (basename fallback) + distinct same-name copies keep distinct IDs
+  file(join(sharedAlias, 'SKILL.md'), '---\ndescription: Nameless target\n---\nBody\n');
+  mkdirSync(join(childRepo, '.agents/skills'), { recursive: true });
+  symlinkSync(sharedAlias, join(work, '.agents/skills/parent-alias'), 'dir');
+  symlinkSync(sharedAlias, join(childRepo, '.agents/skills/child-alias'), 'dir');
+  skill(join(childRepo, '.agents/skills/team-ops-local'), 'team-ops');
+  const precedenceScan = run('scan', undefined, null, 'antigravity', [], childRepo);
+  assert(precedenceScan.skills.some(s => s.name === 'child-alias' && s.scope === 'workspace'));
+  assert(!precedenceScan.skills.some(s => s.name === 'parent-alias'));
+  const sameNameOps = precedenceScan.skills.filter(s => s.name === 'team-ops');
+  assert.equal(sameNameOps.length, 2);
+  assert.notEqual(sameNameOps[0].id, sameNameOps[1].id);
+
+  // Workspace outside $HOME walks ancestors cleanly without looping or misclassifying $HOME skills
+  const extWork = join(outside, 'Org');
+  const extRepo = join(extWork, 'Service');
+  mkdirSync(extRepo, { recursive: true });
+  skill(join(extWork, '.agents/skills/org-ops'), 'org-ops');
+  skill(join(extRepo, '.agents/skills/service-ops'), 'service-ops');
+  const extScan = run('scan', undefined, null, 'antigravity', [], extRepo);
+  assert.deepEqual(extScan.skills.filter(s => s.scope === 'workspace').map(s => s.name).sort(),
+    ['org-ops', 'service-ops']);
+  assert.equal(extScan.skills.find(s => s.name === 'review').scope, 'shared');
+  assert(!extScan.skills.some(s => s.name === 'home-agent-dir'));
+
+  console.log('[curation] inventory, comparison, reuse, refresh, isolation, ancestor walk and write conflicts OK');
 } finally {
   rmSync(root, { recursive: true, force: true });
+  rmSync(outside, { recursive: true, force: true });
 }

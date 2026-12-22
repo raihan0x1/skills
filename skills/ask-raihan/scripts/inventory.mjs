@@ -2,13 +2,13 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 export const digest = data => createHash('sha256').update(data).digest('hex');
 
 function optional(read, fallback) {
   try { return read(); } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
     return fallback;
   }
 }
@@ -36,6 +36,7 @@ function fingerprint(dir, body, policy) {
 
 export function inventory(agent, plugins) {
   const home = homedir();
+  const realHome = optional(() => realpathSync(home), resolve(home));
   const workspace = realpathSync('.');
   const shared = join(home, '.agents/skills');
   const codex = join(process.env.CODEX_HOME || join(home, '.codex'), 'skills');
@@ -81,7 +82,12 @@ export function inventory(agent, plugins) {
 
   collect(shared, 'shared');
   for (const dir of globalDirs) collect(resolve(home, dir), 'runtime');
-  for (const dir of ['.agents/skills', ...projectDirs]) collect(join(workspace, dir), 'workspace');
+  for (let dir = workspace; dir !== realHome; ) {
+    for (const rel of ['.agents/skills', ...projectDirs]) collect(join(dir, rel), 'workspace');
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
   for (const spec of plugins) {
     const match = /^([\w.-]+)=(.+)$/.exec(spec);
     if (!match || !isAbsolute(match[2])) throw new Error('Use --plugin plugin-name=/absolute/path/to/enabled/skills');
