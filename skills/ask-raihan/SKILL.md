@@ -1,12 +1,20 @@
 ---
 name: ask-raihan
-description: "Set up a personal skill collection, compare installed alternatives and remember which skill and provider fit each task. Use for /ask-raihan setup, changes to installed skills, or 'which skill should I use?'"
+description: "Choose a skill for a task, compare installed alternatives and remember preferences. Use Ask Raihan for personal setup, checking upstream packs, auditing candidates or explicitly updating selected skills."
 disable-model-invocation: true
 ---
 
 # Ask Raihan
 
 Answer in the user's language. Curate their available skills without assuming every user shares the same collection. This skill stands alone. It has no dependency on a particular author, pack or design workflow.
+
+## Maintain installed skills
+
+Handle these explicit commands first using the [maintenance guide](references/maintenance.md). Accept the host's equivalent invocation, including `/ask-raihan`. Preserve any source or skill scope. Treat ordinary requests like “update my app” as tasks to route.
+
+- `$ask-raihan check` lists upstream changes and new skills in tracked global packs. Leave the collection unchanged.
+- `$ask-raihan audit` reviews every candidate in scope for findings, dependencies and overlap. Leave the collection unchanged.
+- `$ask-raihan update` includes the audit and applies only eligible improvements. Add a new skill only on an explicit `$ask-raihan update --add NAME`. Refresh affected choices after changes.
 
 ## Setup and refresh
 

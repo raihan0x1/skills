@@ -123,6 +123,15 @@ assert.match(md, /Chain Handoff \(subsequent turns in same chat\):[\s\S]*Only af
 assert.match(md, /active runtime's own skills directory[\s\S]*never inspect other agents' config dirs/i);
 assert.match(md, /agents\/openai\.yaml` `policy\.allow_implicit_invocation: false` \(Codex\)/);
 const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+const installation = readFileSync(join(ROOT, 'docs/installation.md'), 'utf8');
+const maintenance = readFileSync(join(ROOT, 'skills/ask-raihan/references/maintenance.md'), 'utf8');
+assert.match(router, /\(references\/maintenance\.md\)/);
+for (const action of ['check', 'audit', 'update']) {
+  for (const guide of [router, readme, installation]) assert(guide.includes(`$ask-raihan ${action}`));
+  assert(maintenance.includes(`maintain.mjs" ${action}`));
+}
+assert.match(maintenance, /--add/);
+assert.match(maintenance, /setup-required/);
 assert.match(readme, /~\/\.gemini\/config\/skills\//);
 assert.match(readme, /~\/\.codex\/skills\//);
 assert.match(readme, /~\/\.claude\/skills\//);
@@ -220,4 +229,5 @@ assert.equal(privacy.ok, true, `Privacy check failed on skills/ask-raihan: ${JSO
 console.log(`[privacy hygiene] OK (${privacy.files_scanned} files clean)`);
 
 await import('./test-curation.mjs');
+await import('./test-maintenance.mjs');
 console.log('test-ask-raihan PASSED');

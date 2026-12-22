@@ -117,6 +117,10 @@ try {
   assert.match(writers.find(result => result !== 'saved'), /Stale|EEXIST/);
   assert.match(run('routes').routes.find(g => g.job === 'review').why, /^(one|two)$/);
 
+  file(join(global, 'tests.md'), 'Changed instructions beside SKILL.md');
+  assert.equal(run('routes').status, 'setup-required');
+  renameSync(join(global, 'tests.md'), join(root, 'old-notes'));
+  assert.equal(run('routes').status, 'ready');
   file(join(global, 'references/new.md'), 'Changed constraints');
   assert.equal(run('routes').status, 'setup-required');
   const changed = run('scan');

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 160" width="900" height="160" role="img" aria-labelledby="title desc">
+  <title id="title">raihan0x1/skills</title>
+  <desc id="desc">Three choices lead to a selected skill beside a browser with a focused dropdown.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1" fill="#324355"/>
+    </pattern>
+  </defs>
+  <rect width="900" height="160" rx="14" fill="#101d2b"/>
+  <path fill="url(#dots)" d="M496 0h388v160H496z"/>
+  <text x="36" y="95" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" font-weight="700" font-size="48" letter-spacing="-2">raihan<tspan fill="#64e8c0">0x1</tspan><tspan fill="#8fa8c1">/</tspan>skills</text>
+  <g fill="none" stroke="#728da6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M540 43h21c23 0 14 37 37 37m-58 37h21c23 0 14-37 37-37"/>
+    <g fill="#192c40">
+      <circle cx="533" cy="43" r="7"/>
+      <circle cx="533" cy="117" r="7"/>
+    </g>
+    <path d="M651 80h38" stroke-dasharray="3 6"/>
+    <g stroke="#64e8c0">
+      <path d="M540 80h61"/>
+      <circle cx="533" cy="80" r="7" fill="#64e8c0"/>
+      <circle cx="626" cy="80" r="24" fill="#143c39"/>
+      <path d="m615 80 7 7 15-15" stroke-width="4"/>
+    </g>
+    <rect x="696" y="26" width="158" height="108" rx="10" fill="#17283a"/>
+    <path d="M696 49h158"/>
+    <path d="M710 38h1m8 0h1m8 0h1" stroke-width="4"/>
+    <path d="M710 66h28m-28 13h19m-19 13h24m-24 13h16" stroke="#59738d" stroke-width="4"/>
+    <rect x="751" y="60" width="89" height="24" rx="5" stroke="#64e8c0"/>
+    <path d="M762 72h28m30-2 4 4 4-4" stroke="#cbf7ef" stroke-width="3"/>
+    <rect x="751" y="89" width="89" height="51" rx="5" fill="#253d53"/>
+    <path d="M762 102h33m-33 24h23" stroke="#a6bcd2" stroke-width="3"/>
+    <path d="m810 106 31 14-12 4 7 13-8 4-7-13-8 9z" fill="#ffbd85" stroke="#101d2b"/>
+  </g>
+</svg>

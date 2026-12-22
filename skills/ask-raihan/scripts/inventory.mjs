@@ -25,13 +25,12 @@ function fingerprint(dir, body, policy) {
     for (const entry of entries) {
       if (entry.name.startsWith('.') || ['node_modules', '__pycache__'].includes(entry.name)) continue;
       const child = join(path, entry.name);
+      if (child === 'SKILL.md' || child === 'agents/openai.yaml') continue;
       if (entry.isDirectory()) walk(child);
       else if (entry.isFile()) files.push(JSON.stringify([child, digest(readFileSync(join(dir, child)))]));
     }
   }
-  for (const name of ['references', 'scripts']) {
-    if (optional(() => lstatSync(join(dir, name)).isDirectory(), false)) walk(name);
-  }
+  walk('');
   return digest(JSON.stringify(files.sort()));
 }
 

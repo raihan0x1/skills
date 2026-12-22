@@ -1,6 +1,6 @@
 interface:
   display_name: "Ask Raihan"
-  short_description: "Compare installed skills and remember the best fit per task."
+  short_description: "Choose, check, audit and update your installed skills."
 
 policy:
   allow_implicit_invocation: false

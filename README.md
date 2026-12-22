@@ -1,144 +1,155 @@
-# raihan0x1/skills
+# ![raihan0x1/skills](./docs/skills.svg)
 
-Two standalone skills for coding agents. Install either one or both. The local helpers use Node.js 20+.
+Two standalone skills for coding agents.
 
-- [Ask Raihan](./skills/ask-raihan/SKILL.md) compares the skills on your machine and remembers which provider fits each job.
-- [Recast](./skills/recast/SKILL.md) audits an interface, helps you decide what to change, and tests the implemented result. Try a working HTML design first or work directly in the app.
+- **[Ask Raihan](#ask-raihan)** helps you choose a skill, spot new releases and decide which updates are worth installing.
+- **[Recast](#recast)** finds where users get stuck, helps you redesign or polish the UI, and tests the result.
 
-## Quick start
+## Install
 
-```text
-/ask-raihan setup
-/ask-raihan Which skill should I use to find a flaky test?
-/recast Redesign the orders page. Let me try it in HTML first.
-/recast Polish the checkout form in place and test the payment error state.
-```
-
-In Codex use `$ask-raihan setup`, `$ask-raihan <task>` or `$recast <task>`.
-
-## Installation
-
-### 1. Get the skills
-
-<details open>
-<summary><strong>All 4 Agents (Antigravity, Claude Code, Codex, OpenCode)</strong></summary>
+With **Node.js 20+**, run these in your project. Choose one or both skills and the agents you use.
 
 ```bash
-npx skills add raihan0x1/skills --skill ask-raihan recast \
-  -g -a antigravity claude-code codex opencode --symlink -y
+npx skills add raihan0x1/skills -p
+npx skills list
 ```
 
-To update later:
-
-```bash
-npx skills update -g --source raihan0x1/skills --discover
-```
-
-</details>
+Check **Project Skills** for `ask-raihan`, `recast`, or both.
 
 <details>
-<summary><strong>Single agent, editable copy, or pinned commit</strong></summary>
+<summary><strong>Install both globally for all four agents</strong></summary>
+
+Codex and OpenCode use the shared directory. The installer links each skill into Antigravity and Claude Code. This command skips confirmation prompts.
 
 ```bash
-# Pick one agent (or omit -a to choose interactively)
-npx skills add raihan0x1/skills -a <agent>
-
-# Copy editable files pinned to an exact commit
-npx skills add https://github.com/raihan0x1/skills/tree/<full-sha>/skills/recast --copy
+npx skills add raihan0x1/skills \
+  --skill ask-raihan recast -g \
+  -a antigravity claude-code \
+     codex opencode --symlink -y
+npx skills list -g
 ```
 
 </details>
 
-<details>
-<summary><strong>Optional third-party packs</strong></summary>
-
-These are examples. Ask Raihan works with the skills already available to your agent.
-
-```bash
-# 1. Engineering & productivity lifecycle (Matt Pocock — 27 skills)
-npx skills add mattpocock/skills \
-  --skill ask-matt code-review codebase-design diagnosing-bugs domain-modeling \
-    grill-me grill-with-docs grilling handoff implement implement-spec \
-    improve-codebase-architecture pr prototype research retro \
-    setup-matt-pocock-skills tdd teach to-questionnaire to-spec to-tickets \
-    triage wait-what wayfinder wizard writing-for-agents \
-  -g -a antigravity claude-code codex opencode --symlink -y
-
-# 2. Precision engineering & prose cleanup (Cursor pstack — 5 standalone gems)
-npx skills add cursor/plugins \
-  --skill blast-radius benchmark-checklist correct typescript-best-practices unslop \
-  -g -a antigravity claude-code codex opencode --symlink -y
-
-# 3. Quality contracts, adversarial doubt & prod observability (Addy Osmani — 3 gems)
-npx skills add addyosmani/agent-skills \
-  --skill constraint-driven-development doubt-driven-development observability-and-instrumentation \
-  -g -a antigravity claude-code codex opencode --symlink -y
-
-# 4. This repo (Ask Raihan and Recast)
-npx skills add raihan0x1/skills --skill ask-raihan recast \
-  -g -a antigravity claude-code codex opencode --symlink -y
-```
-
-*(Plus optional plugins: [`dietrichgebert/ponytail`](https://github.com/dietrichgebert/ponytail) and Google Chrome's `modern-web-guidance`.)*
-
-</details>
-
-### 2. Invoke the skill in your agent
-
-Skills **do not auto-sync between agents on their own**. Install or link the complete skill directory for each agent you use. Ask Raihan is invoked explicitly.
-
-| Agent | Global skill paths | Project skill paths | Manual-only gate (`ask-raihan`) | Manual invoke |
-|---|---|---|---|---|
-| **Antigravity** | `~/.gemini/config/skills/` *(+ plugins)* | `.agents/skills/` *(also `.agent/`, `_agents/`, `_agent/`)* | `disable-model-invocation: true` in `SKILL.md` | `/ask-raihan` |
-| **Codex** | `~/.agents/skills/`, `~/.codex/skills/` | `.agents/skills/` | `policy.allow_implicit_invocation: false` in `agents/openai.yaml` | `$ask-raihan` |
-| **Claude Code** | `~/.claude/skills/` *(needs symlink from `~/.agents/skills/`)* | `.claude/skills/` | `disable-model-invocation: true` in `SKILL.md` | `/ask-raihan` |
-| **OpenCode** | `~/.agents/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/` | `.agents/skills/`, `.opencode/skills/`, `.claude/skills/` | `disable-model-invocation: true` in `SKILL.md` *(per OpenCode docs; note: in `opencode run` v2.6.6, explicit `skill` tool invocation loaded `ask-raihan` while plain `/ask-raihan` did not expand as a slash command)* | Explicit `skill` tool load *(in `opencode run`)* |
+[Agent setup](#agent-setup) · [Install options](./docs/installation.md) · [Updates](./docs/installation.md#update-installed-skills) · [Optional packs](./docs/installation.md#optional-packs)
 
 ## Ask Raihan
 
-1. Run `/ask-raihan setup` or start with a task. The first substantive task triggers setup automatically. Your agent reads the available shared, runtime, enabled plugin and workspace skills and groups them by outcome.
-2. Direct substitutes get the same test case and success criteria. You see the provider, reasoning, coverage and gaps. A unique provider needs no contest. Untested comparisons stay provisional.
-3. Ask about a task to get a command, the reason for the pick and any useful alternative. Asking for a recommendation leaves the task unexecuted. Simple questions can skip skill selection.
+In **Codex** chat, run `$ask-raihan setup` or start with a task to trigger setup automatically. [Using another agent?](#agent-setup)
 
-Choices stay in `~/.agents/ask-raihan/` per agent, with separate profiles for workspaces that add skills. Changes to the collection trigger a refresh of affected decisions. Setup never installs, removes or rewrites your skills. See [setup and evidence](./skills/ask-raihan/references/setup.md) for the distinction between the inventory script and the agent's evaluation.
+```text
+$ask-raihan Which skill tests
+keyboard navigation on Orders?
+```
+
+> **Example pick** · `$recast` from `raihan0x1/skills` · auto
+>
+> This is the only matching skill installed. It can open the page size menu with the keyboard and check where focus lands after Escape.
+
+**For a task, Ask Raihan recommends a command and waits.** If two skills fit, you also get the closest alternative and its trade-off. For a simple label edit, the answer may be “No skill needed.”
+
+<details>
+<summary><strong>How setup picks a skill</strong></summary>
+
+The agent reads the skills available in your workspace, including enabled plugins. It tests direct substitutes on the same task with the same success criteria. If a fair comparison is blocked, the recommendation stays provisional.
+
+Ask Raihan saves decisions in `~/.agents/ask-raihan/` per agent. Workspaces with extra skills get separate profiles. When your collection changes, it revisits the affected decisions. Setup never installs, edits or removes skills.
+
+[Setup and evidence](./skills/ask-raihan/references/setup.md) · [More examples](./skills/ask-raihan/references/examples.md) · [Skill instructions](./skills/ask-raihan/SKILL.md)
+
+</details>
+
+### Keep your collection current
+
+Run these in chat whenever you want to check the GitHub packs you installed **globally** with the Skills CLI.
+
+| In Codex | What happens |
+| --- | --- |
+| `$ask-raihan check` | See which installed skills changed and which skills a pack added. |
+| `$ask-raihan audit` | Inspect the changes, dependencies and overlap with skills you already have. |
+| `$ask-raihan update` | Run the audit, apply improvements that win a comparison and refresh affected picks. |
+
+Start with `$ask-raihan check mattpocock/skills` to look at just one pack. **Check and audit leave your collection untouched.** Updates run only on request. A new skill needs its own `$ask-raihan update --add NAME`.
+
+[Examples and requirements](./docs/installation.md#update-installed-skills) · [Project installs](./docs/installation.md#direct-cli-updates) · [How the review works](./skills/ask-raihan/references/maintenance.md)
 
 ## Recast
 
-1. **Audit** the current flow and its states. Each finding has evidence, user impact, a standard and a way to test the fix.
-2. **Choose a direction** through [an interview](./skills/recast/references/audit-and-direction.md) with a recommendation and trade-offs at each decision. Plan [polish](./skills/recast/references/senior-craft-recipes.md) before making app edits.
-3. **Implement** the agreed scope. Polish alone preserves the structure. Redesign has two paths.
+Start with the screen and one action to test. You can stop at the audit.
 
-   | Path | What happens |
-   |---|---|
-   | [Design First](./skills/recast/references/design-before-code.md) | Try offline HTML under `.recast/mockups/`. Request revisions and approve the latest version before app changes. Use an embedded preview when supported, a right-hand browser pane in Orca, or the default browser from a local terminal. Headless sessions provide the path. |
-   | Direct Code | Implement the agreed changes in real components and state, skipping the mockup. |
+```text
+$recast Audit the Orders page.
+In dark mode, test Escape and
+Enter in the page size menu.
+Report findings only.
+```
 
-4. **Run [QA](./skills/recast/references/stateful-qa-critic.md)** on every path. Exercise real actions, inspect the rendered result and check wiring, accessibility, responsiveness and performance. Fix failures and retest. Only `PASS` clears the gate. Missing evidence is `UNVERIFIED`, a missing prerequisite is `BLOCKED`, and a demonstrated defect is `FAIL`. No before/after image comparison is required.
+For this menu, **Escape** should close it, keep the old value and return focus to the control. **Enter** should apply the highlighted value.
 
-Recast works without a reference pack. A [private reference vault](./skills/recast/references/reference-vault.md) is optional. Promoting a tested result requires explicit opt-in.
+Recast shows the evidence and a way to test each fix. If you want changes, it works through the design with you one decision at a time.
 
-## License Scope & Third-Party Attribution
+| Goal | What to ask for |
+| --- | --- |
+| [Polish](./skills/recast/references/senior-craft-recipes.md) | “Keep the layout. Fix the spacing and focus ring on the shared menu.” |
+| [Design First](./skills/recast/references/design-before-code.md) | “Redesign the orders page. Let me try it in HTML before you edit the app.” |
+| Direct Code | “Use the agreed layout in the real orders table. Skip the mockup.” |
 
-- **`recast` (MIT for original Recast contributions only):** Original code, scripts, and prose authored by Raihan for `recast` (plus Recast-dedicated test/CI files `scripts/check-recast.mjs`, `scripts/test-recast-core.mjs`, `scripts/test-recast-flow.mjs`, `.github/workflows/recast.yml`, and the `# Recast pagination` section of `CONSTRAINTS.md`) are licensed under the **MIT License** — see [`skills/recast/LICENSE`](./skills/recast/LICENSE) and [`skills/recast/NOTICE.md`](./skills/recast/NOTICE.md). Commercial use, modification, and redistribution are permitted under MIT for those original portions.
-- **Third-party adapted material inside `recast` retains its original license:**
-  - [`heydamir/unslop`](https://github.com/heydamir/unslop) by Damir Sokolovsky (`@heydamir`) — **CC-BY-4.0** (not re-licensed under MIT; modifications and warranty disclaimer noted in `skills/recast/NOTICE.md`).
-  - [`pbakaus/impeccable`](https://github.com/pbakaus/impeccable) (`Copyright 2025 Paul Bakaus`) and [`google-labs-code/design.md`](https://github.com/google-labs-code/design.md) — **Apache-2.0** (full license text bundled in [`skills/recast/LICENSES/Apache-2.0.txt`](./skills/recast/LICENSES/Apache-2.0.txt); modification notices included).
-  - [`emilkowalski/skills`](https://github.com/emilkowalski/skills), [`Dammyjay93/interface-design`](https://github.com/Dammyjay93/interface-design), [`jakubkrehel/skills`](https://github.com/jakubkrehel/skills), [`Trystan-SA/product-engineer-skills`](https://github.com/Trystan-SA/product-engineer-skills), and [`Leonxlnx/taste-skill`](https://github.com/Leonxlnx/taste-skill) — **MIT** (full copyright and MIT permission notices preserved in `skills/recast/NOTICE.md`).
-- **Other skills & repository files (NOT covered by `skills/recast/LICENSE`):** `skills/ask-raihan/`, `scripts/check-drift.mjs`, `scripts/test-ask-raihan.mjs`, `scripts/test-curation.mjs`, `AGENTS.md`, and general non-Recast repository files are **not** automatically placed under MIT by `skills/recast/LICENSE`; their license status remains unchanged unless separately licensed by the author.
-- **External third-party skills (not bundled):** Optional packs shown in installation commands above (`mattpocock/skills` MIT, `addyosmani/agent-skills` MIT, `dietrichgebert/ponytail` MIT, Chrome `modern-web-guidance`, and `cursor/plugins`) are not included in this repository and remain governed by their upstream licenses. Note: `cursor/plugins` has **no license file declared in its GitHub repository root** as of 2026-12-20 — verify upstream terms before commercial use.
-- **Local BYO Reference Vaults (never published):** Any machine-local packs under `~/.agents/vaults/recast/` (including purchased design kits) stay private on the user's machine and are never redistributed here.
+**Design First** saves interactive HTML in `.recast/mockups/`. Try it offline, request revisions and approve the latest version before Recast edits the app.
 
----
+After implementation, Recast retests the live flow, accessibility, responsive layout and performance. Only `PASS` clears the check. A reproduced defect is `FAIL`, a missing prerequisite is `BLOCKED` and missing evidence is `UNVERIFIED`.
 
-## Verification & Security
+Recast works without a [private reference vault](./skills/recast/references/reference-vault.md). Saving a tested design for reuse requires your opt-in.
 
-Use the [CI prerequisites](./.github/workflows/recast.yml) for the Chromium tests. The full checks cover curation, evidence, privacy, UI interactions and pagination.
+[Audit and direction](./skills/recast/references/audit-and-direction.md) · [QA checklist](./skills/recast/references/stateful-qa-critic.md) · [Skill instructions](./skills/recast/SKILL.md)
+
+## Agent setup
+
+| Agent | In chat |
+| --- | --- |
+| Codex | `$ask-raihan setup` or `$recast` followed by your task |
+| Claude Code and Antigravity | `/ask-raihan setup` or `/recast` followed by your task |
+| OpenCode | Ask the agent to load `ask-raihan` or `recast` with the `skill` tool, then give it your task. |
+
+<details>
+<summary><strong>Missing a skill in one agent?</strong></summary>
+
+Skills **do not auto-sync between agents on their own**. Install or link the whole skill directory for each agent you use. For a global install, check `npx skills list -g`. If an agent is missing from the list, check its skill picker as well.
+
+Ask Raihan checks shared `~/.agents/skills/`, project `.agents/skills/` and the active agent's directories.
+
+- **Codex** — `~/.codex/skills/` or `$CODEX_HOME/skills/`, plus `.codex/skills/` in the project.
+- **Claude Code** — `~/.claude/skills/` and `.claude/skills/`.
+- **Antigravity** — `~/.gemini/config/skills/`, plus `.agent/skills/`, `_agents/skills/` and `_agent/skills/` in the project.
+- **OpenCode** — `~/.config/opencode/skills/` and `.opencode/skills/`, plus the Claude Code paths above.
+
+Invoke Ask Raihan explicitly. Its [skill metadata](./skills/ask-raihan/SKILL.md) and [Codex policy](./skills/ask-raihan/agents/openai.yaml) disable implicit invocation. In `opencode run` v2.6.6, the `skill` tool loaded Ask Raihan while a plain `/ask-raihan` prompt did not expand.
+
+</details>
+
+## Run the checks
+
+From a clone of this repository, use the [CI setup](./.github/workflows/recast.yml) for Playwright and Chromium. The Recast command includes the core tests and [pagination checks](./CONSTRAINTS.md).
 
 ```bash
-node scripts/test-recast-core.mjs
+node scripts/check-drift.mjs
 node scripts/test-ask-raihan.mjs
 node scripts/check-recast.mjs
-node scripts/check-drift.mjs
-skillspector scan ./skills/recast --no-llm
-skillspector scan ./skills/ask-raihan --no-llm
 ```
+
+<details>
+<summary><strong>Optional local scans with SkillSpector</strong></summary>
+
+```bash
+skillspector scan \
+  ./skills/ask-raihan --no-llm
+skillspector scan \
+  ./skills/recast --no-llm
+```
+
+</details>
+
+## Licenses
+
+The [Recast MIT license](./skills/recast/LICENSE) covers Raihan's original Recast contributions and the specific tests, CI and documentation listed in [NOTICE.md](./skills/recast/NOTICE.md). Ask Raihan and unrelated repository files fall outside that scope.
+
+Adapted material keeps its original terms. See the [credits and modification notices](./skills/recast/NOTICE.md) for CC BY 4.0, Apache 2.0 and MIT sources, and the [bundled Apache 2.0 license](./skills/recast/LICENSES/Apache-2.0.txt).
