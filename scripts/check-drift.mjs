@@ -47,26 +47,40 @@ export const CURATED_STACK = new Map([
   ['tdd', 'auto'],
   ['wizard', 'auto'],
   ['writing-for-agents', 'auto'],
-  // Cursor pstack (5, all manual)
+  // Cursor pstack (8, all manual)
+  ['architect', 'manual'],
+  ['arena', 'manual'],
   ['benchmark-checklist', 'manual'],
   ['blast-radius', 'manual'],
   ['correct', 'manual'],
+  ['create-verification-skill', 'manual'],
   ['typescript-best-practices', 'manual'],
   ['unslop', 'manual'],
   // Addy Osmani (3, all auto)
   ['constraint-driven-development', 'auto'],
   ['doubt-driven-development', 'auto'],
   ['observability-and-instrumentation', 'auto'],
-  // Ponytail plugin (6, auto — also runnable via /ponytail*)
+  // Ponytail plugin (7: 6 auto + 1 manual — also runnable via /ponytail*)
   ['ponytail', 'auto'],
   ['ponytail-audit', 'auto'],
   ['ponytail-debt', 'auto'],
   ['ponytail-gain', 'auto'],
   ['ponytail-help', 'auto'],
   ['ponytail-review', 'auto'],
+  ['ponytail-task-to-pr', 'manual'],
   // Web platform & extensions (2, auto)
   ['modern-web-guidance', 'auto'],
   ['chrome-extensions', 'auto'],
+  // Framework & database best practices (3, all auto)
+  ['supabase-postgres-best-practices', 'auto'],
+  ['vercel-react-best-practices', 'auto'],
+  ['vercel-composition-patterns', 'auto'],
+  // Security, Python & property testing (5, all auto)
+  ['differential-review', 'auto'],
+  ['modern-python', 'auto'],
+  ['property-based-testing', 'auto'],
+  ['security-threat-model', 'auto'],
+  ['supply-chain-risk-auditor', 'auto'],
   // Recency (1, auto)
   ['last30days', 'auto'],
 ]);

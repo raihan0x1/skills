@@ -123,14 +123,15 @@ npx skills add mattpocock/skills \
 </details>
 
 <details>
-<summary><strong>Cursor</strong> · change impact, benchmarks, TypeScript and prose</summary>
+<summary><strong>Cursor</strong> · planning, change impact, benchmarks, TypeScript and prose</summary>
 
-[Cursor's TypeScript skill](https://github.com/cursor/plugins/blob/main/pstack/skills/typescript-best-practices/SKILL.md) asks you to apply [Type System Discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-type-system-discipline/SKILL.md) first. The command includes both. Check the terms for the specific [Cursor plugin](https://github.com/cursor/plugins) you plan to use.
+[Cursor's TypeScript skill](https://github.com/cursor/plugins/blob/main/pstack/skills/typescript-best-practices/SKILL.md) asks you to apply [Type System Discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-type-system-discipline/SKILL.md) first. The command includes both. Run `create-verification-skill` only on trusted repositories because it executes repository build and dev commands. Check the terms for the specific [Cursor plugin](https://github.com/cursor/plugins) you plan to use.
 
 ```bash
 npx skills add cursor/plugins \
-  --skill blast-radius correct unslop \
-    benchmark-checklist \
+  --skill architect arena blast-radius \
+    correct create-verification-skill \
+    unslop benchmark-checklist \
     principle-type-system-discipline \
     typescript-best-practices \
   -g -a antigravity claude-code \
@@ -150,6 +151,66 @@ npx skills add \
     constraint-driven-development \
     doubt-driven-development \
     observability-and-instrumentation \
+  -g -a antigravity claude-code \
+        codex opencode --symlink
+```
+
+</details>
+
+<details>
+<summary><strong>Supabase</strong> · Postgres schema, RLS, indexes and query plans</summary>
+
+[Browse supabase/agent-skills](https://github.com/supabase/agent-skills)
+
+```bash
+npx skills add supabase/agent-skills \
+  --skill supabase-postgres-best-practices \
+  -g -a antigravity claude-code \
+        codex opencode --symlink
+```
+
+</details>
+
+<details>
+<summary><strong>Vercel</strong> · React and Next.js performance and component composition</summary>
+
+[Browse vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)
+
+```bash
+npx skills add vercel-labs/agent-skills \
+  --skill vercel-react-best-practices \
+    vercel-composition-patterns \
+  -g -a antigravity claude-code \
+        codex opencode --symlink
+```
+
+</details>
+
+<details>
+<summary><strong>Trail of Bits</strong> · security diff reviews, supply chain, property tests and Python</summary>
+
+[Browse trailofbits/skills](https://github.com/trailofbits/skills)
+
+```bash
+npx skills add trailofbits/skills \
+  --skill differential-review \
+    supply-chain-risk-auditor \
+    property-based-testing \
+    modern-python \
+  -g -a antigravity claude-code \
+        codex opencode --symlink
+```
+
+</details>
+
+<details>
+<summary><strong>OpenAI</strong> · codebase threat modeling</summary>
+
+[Browse openai/skills](https://github.com/openai/skills)
+
+```bash
+npx skills add openai/skills \
+  --skill security-threat-model \
   -g -a antigravity claude-code \
         codex opencode --symlink
 ```

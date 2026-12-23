@@ -213,6 +213,23 @@ const scenarios = [
     name: 'S14: Research overlap -> research (timeless primary sources) vs last30days (30-day pulse)',
     patterns: [/\*\*Research:\*\* `research`[\s\S]*`last30days`/],
   },
+  {
+    name: 'S15: Security & supply chain -> differential-review vs security-threat-model vs supply-chain-risk-auditor',
+    patterns: [/\*\*Security & supply chain:\*\* `differential-review`[\s\S]*`security-threat-model`[\s\S]*`supply-chain-risk-auditor`/],
+  },
+  {
+    name: 'S16: Framework, Postgres & Python specialists -> supabase-postgres-best-practices, vercel-*, modern-python',
+    patterns: [
+      /`supabase-postgres-best-practices`/,
+      /`vercel-react-best-practices`/,
+      /`vercel-composition-patterns`/,
+      /`modern-python`/,
+    ],
+  },
+  {
+    name: 'S17: Manual pstack & Ponytail workflow commands -> /architect, /arena, /create-verification-skill, /ponytail-task-to-pr',
+    patterns: [/`\/architect`/, /`\/arena`/, /`\/create-verification-skill`/, /`\/ponytail-task-to-pr`/],
+  },
 ];
 
 for (const sc of scenarios) {
