@@ -46,7 +46,7 @@ keyboard navigation on Orders?
 >
 > This is the only matching skill installed. It can open the page size menu with the keyboard and check where focus lands after Escape.
 
-**For a task, Ask Raihan recommends a command and waits.** If two skills fit, you also get the closest alternative and its trade-off. For a simple label edit, the answer may be “No skill needed.”
+**Ask Raihan routes first, then smart-dispatches safe Step 1.** For a “which skill?” question, it recommends a command and waits. When you bring a real task, it shows the short route header (plus the closest alternative and trade-off) and immediately starts a confirmed read-only, diagnostic, review or interactive Step 1 (such as an interview or audit), then stops for confirmation before any file edit or standalone manual command. For a simple label edit, the answer may be “No skill needed.”
 
 <details>
 <summary><strong>How setup picks a skill</strong></summary>
