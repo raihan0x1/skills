@@ -107,6 +107,32 @@ try {
   assert.equal(choice.pick.scope, 'workspace');
   assert.equal(choice.pick.id, b.id);
   assert.deepEqual(choice.alternatives, []);
+  assert(!('cases' in choice));
+
+  // A rival can win a named case, only with a passing trial, while the default keeps the job
+  const everyday = { task: 'Small update', criteria: 'Flags the defect', results: [a, b, c].map(s =>
+    ({ id: s.id, observed: 'Flagged it', pass: true })) };
+  const crossing = { task: 'Failure in two services', criteria: 'Traces each handoff',
+    when: 'Failure crosses services', pick: a.id, results: [
+      { id: a.id, observed: 'Traced both handoffs', pass: true },
+      { id: b.id, observed: 'Stopped at the first service', pass: false },
+      { id: c.id, observed: 'Asked for logs only', pass: false }] };
+  const split = { ...review, members: [a.id, b.id, c.id], trials: [everyday, crossing] };
+  const trySplit = (trials, fail) => run('save', { snapshot: run('scan').snapshot, groups: [{ ...split, trials }] }, fail);
+  trySplit([everyday, { ...crossing, pick: c.id }], /cannot win/);
+  trySplit([everyday, { ...crossing, pick: b.id }], /Case winner/);
+  trySplit([everyday, { ...crossing, pick: 'missing' }], /Case winner/);
+  trySplit([everyday, { ...crossing, when: undefined }], /Case winner/);
+  trySplit([everyday, { ...crossing, pick: undefined }], /Case winner/);
+  trySplit([everyday, crossing, { ...crossing, task: 'Same case again' }], /Case winner/);
+  trySplit([crossing], /own trial/);
+  trySplit(split.trials);
+  const byCase = run('routes').routes.find(g => g.job === 'review');
+  assert.equal(byCase.pick.id, b.id);
+  assert.deepEqual(byCase.cases.map(({ when, pick, why }) => [when, pick.id, why]),
+    [['Failure crosses services', a.id, 'Traced both handoffs']]);
+  // Losing one special case does not disqualify a fallback for the rest of the job
+  assert.deepEqual(byCase.alternatives.map(s => s.id), [a.id, c.id]);
 
   const snapshot = run('scan').snapshot;
   const writers = await Promise.all(['one', 'two'].map(why => new Promise(resolveWrite => {

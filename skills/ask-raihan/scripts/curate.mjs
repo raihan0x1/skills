@@ -37,8 +37,12 @@ function validate(groups, excluded, ids) {
     } else {
       requireValue(Array.isArray(trials) && trials.length && unique(trials.map(t => t.task)),
         'Overlapping providers for ' + job + ' need common trials or a provisional reason');
+      const cases = trials.filter(t => t.when !== undefined || t.pick !== undefined);
+      requireValue(cases.length < trials.length, 'The default pick for ' + job + ' needs its own trial');
+      requireValue(unique(cases.map(t => t.when)) && cases.every(t => label(t.when) && t.pick !== pick
+        && members.includes(t.pick)), 'Case winner needs its own when and a pick other than the default');
       for (const trial of trials) {
-        fields(trial, ['task', 'criteria', 'results']);
+        fields(trial, ['task', 'criteria', 'results', 'when', 'pick']);
         const { task, criteria, results } = trial;
         requireValue(label(task) && label(criteria) && Array.isArray(results)
           && results.length === members.length && unique(results.map(r => r.id)), 'Incomplete comparison');
@@ -46,7 +50,7 @@ function validate(groups, excluded, ids) {
           fields(result, ['id', 'pass', 'observed']);
           requireValue(members.includes(result.id) && typeof result.pass === 'boolean' && label(result.observed),
             'Each candidate needs its own pass and observed result on the same task');
-          requireValue(result.id !== pick || result.pass, 'A failed candidate cannot win');
+          requireValue(result.id !== (trial.pick ?? pick) || result.pass, 'A failed candidate cannot win');
         }
       }
     }
@@ -112,8 +116,10 @@ function run() {
       return { status: ready ? 'ready' : 'refresh-needed', total: skills.length, pending, routes: usable.map(g => ({
         job: g.job, pick: describe(g.pick), why: g.why,
         basis: g.provisional ? 'provisional' : g.trials ? 'compared' : 'single',
+        cases: g.trials?.some(t => t.pick) ? g.trials.filter(t => t.pick).map(t => ({ when: t.when,
+          pick: describe(t.pick), why: t.results.find(r => r.id === t.pick).observed })) : undefined,
         pending: g.provisional, alternatives: g.members.filter(id => id !== g.pick &&
-          !g.trials?.some(t => t.results.some(r => r.id === id && !r.pass))).map(describe),
+          !g.trials?.some(t => !t.pick && t.results.some(r => r.id === id && !r.pass))).map(describe),
       })) };
     }
     if (action === 'scan') {

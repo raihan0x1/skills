@@ -51,7 +51,7 @@ keyboard navigation on Orders?
 <details>
 <summary><strong>How setup picks a skill</strong></summary>
 
-The agent reads the skills available in your workspace, including enabled plugins. It tests direct substitutes on the same task with the same success criteria. If a fair comparison is blocked, the recommendation stays provisional.
+The agent reads the skills available in your workspace, including enabled plugins. It tests direct substitutes on the same task with the same success criteria. A skill that loses overall can still be the pick for one kind of task it won. If a fair comparison is blocked, the recommendation stays provisional.
 
 Ask Raihan saves decisions in `~/.agents/ask-raihan/` per agent. Workspaces with extra skills get separate profiles. When your collection changes, it revisits the affected decisions. Setup never installs, edits or removes skills.
 
