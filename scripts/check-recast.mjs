@@ -166,7 +166,22 @@ try {
     await page.evaluate(() => document.fonts.ready);
     assert(await has('unloaded-webfonts'), 'broken @font-face passed');
 
-    console.log('v9 DOM audit gates (text contrast, switch hit-target, stuck reveal, dark antialiased review, unloaded webfonts) passed');
+    // 4. Hand-coded large SVG hero using generic OS system fonts vs small icon / custom font chart
+    await page.setViewportSize({ width: 1100, height: 600 });
+    await page.setContent(`<style>body { margin: 0; background: #0d1117; }</style>
+      <svg viewBox="0 0 980 254" width="980" height="254">
+        <rect width="980" height="254" fill="#151412"/>
+        <text x="38" y="100" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="30" fill="#f3efe6">Generic SVG Hero</text>
+      </svg>`);
+    assert(await has('svg-system-font-hero'), 'system-font SVG hero passed');
+    await page.setContent(`<style>body { margin: 0; background: #0d1117; }</style>
+      <svg viewBox="0 0 980 254" width="980" height="254">
+        <rect width="980" height="254" fill="#151412"/>
+        <text x="38" y="100" font-family="system-ui, sans-serif" font-size="12" fill="#f3efe6">Chart axis label</text>
+      </svg>`);
+    assert.equal(await has('svg-system-font-hero'), false, 'small chart axis label false-positived');
+
+    console.log('v9+ DOM audit gates (text contrast, switch hit-target, stuck reveal, dark antialiased review, unloaded webfonts, svg-system-font-hero) passed');
     await page.close();
   }
 } finally {

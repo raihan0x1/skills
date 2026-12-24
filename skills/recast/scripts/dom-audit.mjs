@@ -467,6 +467,35 @@ export function runDomAuditInBrowser() {
     issues.push({ id: 'stuck-hidden-reveal', detail: stuckNodes.length + ' in-viewport element(s) stuck at opacity:0: ' + stuckSamples.join(', ') });
   }
 
+  // 12. Hand-coded large SVG hero/banner cards relying on generic OS system fonts for headline typography
+  const sysSvgFonts = new Set([
+    '-apple-system', 'blinkmacsystemfont', 'segoe ui', 'helvetica', 'helvetica neue',
+    'arial', 'sans-serif', 'serif', 'ui-monospace', 'sfmono-regular', 'menlo', 'consolas',
+    'monospace', 'system-ui',
+  ]);
+  const sysSvgHits = [];
+  for (const svg of document.querySelectorAll('svg')) {
+    const r = svg.getBoundingClientRect();
+    if (r.width < 360 || r.height < 120) continue;
+    const svgCs = getComputedStyle(svg);
+    if (svgCs.display === 'none' || svgCs.visibility === 'hidden') continue;
+    for (const t of svg.querySelectorAll('text')) {
+      const txt = (t.textContent || t.innerText || '').trim();
+      if (!txt) continue;
+      const tCs = getComputedStyle(t);
+      const fs = parseFloat(tCs.fontSize) || 0;
+      if (fs < 20) continue;
+      const primary = (tCs.fontFamily || '').split(',')[0]?.replace(/^['"]|['"]$/g, '').trim().toLowerCase();
+      if (primary && sysSvgFonts.has(primary)) {
+        sysSvgHits.push('"' + txt.replace(/\s+/g, ' ').slice(0, 26) + '" (' + primary + ' ' + Math.round(fs) + 'px)');
+        break;
+      }
+    }
+  }
+  if (sysSvgHits.length > 0) {
+    issues.push({ id: 'svg-system-font-hero', detail: sysSvgHits.length + ' large SVG hero/banner(s) use generic system font headlines: ' + sysSvgHits.slice(0, 3).join(', ') });
+  }
+
   return { path: location.pathname, vw, pass: issues.length === 0, issues, reviews };
 }
 
@@ -522,6 +551,16 @@ function runSelfTest() {
     rect: { left: 0, top: 200, right: 600, bottom: 500, width: 600, height: 300 },
     style: { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(15, 23, 42)', opacity: '0', display: 'block', visibility: 'visible' },
   });
+  const svgHeroText = makeEl({
+    tag: 'TEXT', text: 'Generic SVG Headline',
+    style: { fontSize: '30px', fontFamily: '-apple-system, BlinkMacSystemFont, sans-serif', display: 'block', visibility: 'visible' },
+  });
+  const svgHero = makeEl({
+    tag: 'SVG',
+    rect: { left: 0, top: 0, right: 980, bottom: 254, width: 980, height: 254 },
+    style: { display: 'block', visibility: 'visible' },
+    children: { text: [svgHeroText] },
+  });
   const clippedSpan = makeEl({
     tag: 'SPAN', text: 'Jump to tool...', scrollWidth: 112, clientWidth: 74,
     style: { backgroundColor: 'rgba(0,0,0,0)', color: 'rgb(15,23,42)', opacity: '1', overflow: 'hidden', fontSize: '14px', fontWeight: '400' },
@@ -554,6 +593,7 @@ function runSelfTest() {
         if (sel.includes('button:not(:disabled)')) return [tinyLink, badContrastBtn];
         if (sel.startsWith('p, li,')) return [lowContrastSubtitle];
         if (sel.startsWith('section, article')) return [stuckReveal];
+        if (sel === 'svg') return [svgHero];
         if (sel === 'header button, header a, nav button, nav a') return [topBtn];
         if (sel === 'h1, h2, h3, p, button, code') return [lowContrastSubtitle];
         return [];
@@ -569,6 +609,7 @@ function runSelfTest() {
       'truncated-topbar-control',
       'unloaded-webfonts',
       'stuck-hidden-reveal',
+      'svg-system-font-hero',
     ]) {
       if (!ids.has(expected)) throw new Error(`Self-test failed: missed ${expected} (got ${[...ids].join(', ')})`);
     }

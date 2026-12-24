@@ -2,7 +2,7 @@
 
 ## 1. Start from the task
 
-First capture a concise internal **Design Brief** (product goal, Visitor Mode, surface `dashboard|landing|portfolio|mobile|system`, domain keywords, target polarity `light|dark|both`, primary pilot route, and hard constraints such as preserved payment/approval confirmations or brand requirements). Then run `slop-scan.mjs` and trace the live rendered path inline (`tokens -> Shell -> Shared Primitives -> Primary Routes`). Rank findings by `User Impact x Blast Radius`:
+First capture a concise internal **Design Brief** (product goal, medium: `web-app|editorial-readme|static-banner`, Visitor Mode, surface `dashboard|landing|portfolio|mobile|system`, domain keywords, target polarity `light|dark|both`, primary pilot route, and hard constraints such as preserved payment/approval confirmations or brand requirements). Visually open real in-repo visual assets (existing logos, screenshots, artwork, and `.woff2` fonts inside the target project) so you ground recommendations in reality -- never silently pull artwork or tokens from sibling repos without user opt-in. Then run `slop-scan.mjs` and trace the live rendered path inline (`tokens -> Shell -> Shared Primitives -> Primary Routes`). Rank findings by `User Impact x Blast Radius`:
 
 ### A. Primary Task Flow & UX Psychology Laws
 - **Fitts's Law:** Comfortable reach targets (`>= 40-44px` mobile, `>= 24px` desktop, spacious primary CTA); place controls next to the content they affect.
@@ -29,11 +29,11 @@ Show the user the evidence first. Prioritize blockers and frequent friction. Inc
 
 Label each basis accurately: a project requirement or accessibility criterion carries different weight from a usability heuristic or aesthetic choice. Use Fitts, Hick, and Doherty as prompts to investigate; numeric targets below are starting points unless a project rule applies.
 
-For a redesign, retain product behavior, brand constraints, and required confirmations while originating a stronger architecture using [creative synthesis](./creative-synthesis.md):
-1. **Domain Material & Polarity System:** Ground + surface + deep inverted `--panel` + 1 signature accent, mathematically harmonized via `color-mix(in oklab, ...)` with verified dark-mode optical legibility and inverted active pills.
-2. **Asymmetric Spatial Skeleton & Surface Cadence:** Upgrade flat rectangle stacks into asymmetric splits, sticky rails/decks, 12-col telemetry bentos, or master-detail workbenches.
-3. **One Data-Bound Signature Artifact:** Synthesize one memorable centerpiece from real product data using native CSS `cqw`, inline SVG, Canvas 2D, or direct-manipulation pointer physics.
-4. **Full-Spectrum Tactile Choreography:** Pair instant `Operate` ergonomics (`0ms` hotkeys, `scale(0.96)` press, `@starting-style` overlays, instant tooltips) with intentional page-level choreography (`startViewTransition`, fail-open scroll reveals).
+For a redesign, retain product behavior, brand constraints, and required confirmations while originating a stronger, medium-honest architecture using [creative synthesis](./creative-synthesis.md):
+1. **Standalone Originality & Subtractive Gate:** Always originate at least one genuinely standalone direction native to the target medium (only offer sibling-brand sync as an explicit optional choice when relevant). Pass the 5-Second Slop Kill List before showing any preview -- zero corner radial glow orbs, zero pill + ALL-CAPS eyebrows, zero chip strips, zero nested stat cards, zero hand-coded system-font `<svg>` heroes, and zero duplicated inventories.
+2. **Authentic Visual Path & Domain Material:** Commit cleanly to Typographic & Hairline Architecture, Live Product / Real-Data Specimen, or Original Art-Directed Visual Asset, paired with harmonized OKLCH / `color-mix(in oklab, ...)` tokens, dark-mode optical legibility, and inverted active pills.
+3. **Medium-Appropriate Structure & Restraint:** Upgrade flat web-app stacks into asymmetric splits, sticky rails/decks, 12-col telemetry bentos, or master-detail workbenches; keep `Read`/README surfaces linear, scannable, and unboxed.
+4. **Render-and-Look Visual Verification:** Render every Phase 2 visual preview, inline visual, or banner in a browser/Chromium and inspect the actual PNG/WebP screenshot with your own eyes before presenting it to the user.
 
 For **polish only**, keep the current composition and apply targeted fixes from [craft recipes](./senior-craft-recipes.md).
 
@@ -89,7 +89,7 @@ If speed wins, inspect how selection and Back currently work before asking about
   - Tracked uppercase eyebrows & pills above every headline -> sentence-case, answer-first headings.
   - Nested card-in-card boxes -> surface ladder (`whitespace -> hairline -> tinted well -> card`).
   - Decorative numbered sections (`01 / 02`), hype copy (`seamless`, `supercharge`, made-up stats) -> concrete product nouns & verb continuity (`Publish` -> `Published`).
-  - Blurry hero glows, grain overlays, scroll fade-up on every `Operate` block -> immediate render on `Operate`; 1-2 intentional moments on `Persuade`/`Experience`.
+  - Blurry hero glows, corner `<radialGradient>` orbs, hand-coded system-font `<svg>` hero cards, horizontal chip strips (`>= 4` pills), grain overlays, or scroll fade-up on every `Operate` block -> crisp typographic/hairline structure, authentic raster/product imagery, immediate render on `Operate`, and 1-2 intentional moments on `Persuade`/`Experience`.
 
 ---
 

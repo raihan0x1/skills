@@ -46,13 +46,14 @@ const WAVE1_RULES = [
 // Wave-2 AI slop tells (individually contextual; >=3 distinct tells in one file = WAVE2_SLOP_PILEUP)
 const WAVE2_RULES = [
   { id: 'border-l-stripe', re: /\bborder-[lr]-(?:2|4|8)\b/g, msg: 'Colored left/right accent border stripe' },
-  { id: 'tracked-caps', re: /\buppercase\b[^"'\n]{0,40}\btracking-(?:wider|widest)\b|\btracking-(?:wider|widest)\b[^"'\n]{0,40}\buppercase\b/g, msg: 'Tracked uppercase eyebrow/label' },
+  { id: 'tracked-caps', re: /\buppercase\b[^"'\n]{0,40}\btracking-(?:wider|widest)\b|\btracking-(?:wider|widest)\b[^"'\n]{0,40}\buppercase\b|letter-spacing\s*[:=]\s*["']?(?:0\.0[89]em|0\.[1-9]\d*em|[1-9](?:\.\d+)?(?:px)?)["']?[^>]*>[A-Z0-9\s.&·/-]{6,}</g, msg: 'Tracked uppercase eyebrow/label' },
   { id: 'backdrop-blur', re: /\bbackdrop-blur(?:-[a-z0-9]+)?\b|backdrop-filter\s*:\s*blur/g, msg: 'backdrop-blur usage (check dose cap)' },
-  { id: 'pulsing-dot', re: /\banimate-(?:pulse|ping)\b[^"'\n]{0,60}\brounded-full\b|\brounded-full\b[^"'\n]{0,60}\banimate-(?:pulse|ping)\b/g, msg: 'Pulsing/pinging status dot' },
+  { id: 'pulsing-dot', re: /\banimate-(?:pulse|ping)\b[^"'\n]{0,60}\brounded-full\b|\brounded-full\b[^"'\n]{0,60}\banimate-(?:pulse|ping)\b|<circle\b[^>]*class\s*=\s*["'][^"']*pulse[^"']*["']/gi, msg: 'Pulsing/pinging status dot' },
   { id: 'cream-editorial', re: /#(?:f4f1ea|faf8f5|fdfbf7|f7f4ee)\b|Instrument\s+Serif/gi, msg: 'Wave-2 cream/Instrument-Serif template signature' },
   { id: 'three-card-grid', re: /\b(?:sm:|md:|lg:)?grid-cols-3\b/g, msg: '3-column symmetric grid (verify not AI card trio filler)' },
   { id: 'hype-copy', re: /\b(?:supercharge|seamless(?:ly)?|revolutionize|game-changing|unlock the power|AI-powered)\b/gi, msg: 'AI hype copy' },
   { id: 'numbered-section-cliche', re: />\s*0[1-9]\s*(?:\/|\u2014|\u2013|-)\s*</g, msg: 'Decorative numbered section marker (01 / 02)' },
+  { id: 'ambient-glow-orb', re: /<radialGradient\b[\s\S]{0,600}stop-opacity\s*=\s*["']0(?:\.0+)?["'][\s\S]{0,1200}<circle\b[^>]*\br\s*=\s*["'](?:[1-9]\d{2,})["']|radial-gradient\([^)]+\)[^;}{]{0,160}blur\(/gi, msg: 'Decorative corner radial glow orb' },
 ];
 
 // Senior motion, interaction, and a11y mechanical lints
@@ -145,6 +146,50 @@ function detectConditionalTableActions(content) {
   return count;
 }
 
+function detectSvgSlop(content) {
+  let systemFontHero = 0;
+  let chipStrip = 0;
+  for (const m of content.matchAll(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/gi)) {
+    const attrs = m[1] || '';
+    const body = m[2] || '';
+    const vb = attrs.match(/viewBox\s*=\s*["']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+    const wAttr = attrs.match(/\bwidth\s*=\s*["']?(\d+)/i);
+    const width = vb ? Number(vb[1]) : (wAttr ? Number(wAttr[1]) : 0);
+    if (width < 480) continue;
+
+    // Hand-coded SVG hero/banner typography falling back to generic OS system fonts
+    for (const tm of body.matchAll(/<text\b([^>]*)>/gi)) {
+      const ta = tm[1] || '';
+      const fsM = ta.match(/font-size\s*=\s*["']?([\d.]+)/i);
+      const ffM = ta.match(/font-family\s*=\s*["']([^"']+)["']/i);
+      const fontSize = fsM ? Number(fsM[1]) : 0;
+      const primary = ffM ? ffM[1].split(',')[0].replace(/^['"]|['"]$/g, '').trim().toLowerCase() : '';
+      if (fontSize >= 20 && /^(?:-apple-system|blinkmacsystemfont|segoe ui|helvetica(?: neue)?|arial|sans-serif|serif|ui-monospace|sfmono-regular|menlo|consolas|monospace|system-ui)$/.test(primary)) {
+        systemFontHero++;
+        break;
+      }
+    }
+
+    // Row of >=4 small rounded chip rects sharing the same y coordinate inside a hero SVG
+    const rectsByY = new Map();
+    for (const rm of body.matchAll(/<rect\b([^>]*)>/gi)) {
+      const ra = rm[1] || '';
+      const yM = ra.match(/\by\s*=\s*["']?([\d.]+)/i);
+      const hM = ra.match(/\bheight\s*=\s*["']?([\d.]+)/i);
+      const rxM = ra.match(/\brx\s*=\s*["']?([\d.]+)/i);
+      if (!yM || !hM || !rxM) continue;
+      const h = Number(hM[1]);
+      const rx = Number(rxM[1]);
+      if (h >= 18 && h <= 28 && rx >= 4 && rx <= 14) {
+        const yKey = yM[1];
+        rectsByY.set(yKey, (rectsByY.get(yKey) || 0) + 1);
+      }
+    }
+    if ([...rectsByY.values()].some((count) => count >= 4)) chipStrip++;
+  }
+  return { systemFontHero, chipStrip };
+}
+
 function countClicheIcons(content) {
   let count = (content.match(CLICHE_ICON_JSX_RE) || []).length;
   for (const m of content.matchAll(CLICHE_ICON_IMPORT_RE)) {
@@ -189,6 +234,16 @@ function scanSource(content, rel) {
     if (dotCount >= 3) {
       hits['middle-dot-chain'] = dotCount;
       wave2Tells.add('middle-dot-chain');
+    }
+
+    const svgSlop = detectSvgSlop(content);
+    if (svgSlop.systemFontHero > 0) {
+      hits['svg-system-font-hero'] = svgSlop.systemFontHero;
+      wave2Tells.add('svg-system-font-hero');
+    }
+    if (svgSlop.chipStrip > 0) {
+      hits['svg-chip-strip'] = svgSlop.chipStrip;
+      wave2Tells.add('svg-chip-strip');
     }
 
     for (const r of CRAFT_RULES) {
@@ -664,7 +719,29 @@ function selfTest() {
     throw new Error(`Self-test failed: expected only --missing-border undeclared, got ${undeclared.join(', ')}`);
   }
 
-  console.log(`slop-scan.mjs self-test PASSED (${expectedSlop.length} slop + ${expectedCraft.length} craft + ${expectedFeUx.length} frontend-UX + undefined-css-var + wave2 pile-up (${r.wave2Tells.length}) + wiring + domain/non-UI false-positive + parallel-snapshot isolation)`);
+  // Regression test: hand-coded SVG hero slop (system font + radial glow + pulsing circle + chip strip + tracked caps) triggers Wave-2 pile-up
+  const svgSlopHtml = `
+    <svg viewBox="0 0 980 250" width="980" height="250">
+      <defs><radialGradient id="g"><stop offset="0%" stop-color="#fbb927"/><stop offset="100%" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="100" cy="40" r="220" fill="url(#g)"/>
+      <text x="30" y="90" font-family="-apple-system,Segoe UI,sans-serif" font-size="30">Banner Title</text>
+      <text x="580" y="24" letter-spacing="1.1">PUBLISHED ECOSYSTEM</text>
+      <circle class="ad-pulse" cx="920" cy="22" r="4"/>
+      <rect x="30" y="190" width="60" height="24" rx="6"/>
+      <rect x="100" y="190" width="60" height="24" rx="6"/>
+      <rect x="170" y="190" width="60" height="24" rx="6"/>
+      <rect x="240" y="190" width="60" height="24" rx="6"/>
+    </svg>
+  `;
+  const svgRes = scanSource(svgSlopHtml, 'preview.html');
+  for (const id of ['svg-system-font-hero', 'svg-chip-strip', 'ambient-glow-orb', 'pulsing-dot', 'tracked-caps']) {
+    if (!svgRes.hits[id]) throw new Error(`Self-test failed: missed HTML/SVG slop rule ${id}`);
+  }
+  if (svgRes.wave2Tells.length < 5) {
+    throw new Error(`Self-test failed: expected >=5 SVG wave2 tells, got ${svgRes.wave2Tells.join(', ')}`);
+  }
+
+  console.log(`slop-scan.mjs self-test PASSED (${expectedSlop.length} slop + 5 SVG/HTML slop + ${expectedCraft.length} craft + ${expectedFeUx.length} frontend-UX + undefined-css-var + wave2 pile-up (${r.wave2Tells.length}) + wiring + domain/non-UI false-positive + parallel-snapshot isolation)`);
 }
 
 function getOptionalPathFlag(args, flag, fallbackPath) {

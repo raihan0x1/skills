@@ -113,6 +113,10 @@ export async function runRecastCoreTests() {
   assert.doesNotMatch(auditDoc, /Ask ONLY 3/i);
 
   const synthDoc = guide('references/creative-synthesis.md');
+  assert.match(synthDoc, /Originality First \(No Silent Sibling-Repo Borrowing\)/);
+  assert.match(synthDoc, /Medium Honesty/);
+  assert.match(synthDoc, /Generic AI Template.*Kill List/i);
+  assert.match(synthDoc, /Three Legitimate Visual Paths/i);
   assert.match(synthDoc, /color-mix\(in oklab,/);
   assert.match(synthDoc, /Dark-Mode Optical Weight Law/i);
   assert.match(synthDoc, /Six Asymmetric Structural Archetypes/i);
@@ -120,6 +124,7 @@ export async function runRecastCoreTests() {
   assert.match(synthDoc, /Canvas 2D/);
   assert.match(synthDoc, /startViewTransition/);
   assert.match(synthDoc, /animation-timeline: view\(\)/);
+  assert.match(synthDoc, /Mandatory Render -> Vision Self-Critique Gate/);
 
   const dbc = guide('references/design-before-code.md');
   assert.match(dbc, /\.recast\/mockups\//);
@@ -152,6 +157,7 @@ export async function runRecastCoreTests() {
   assert.match(qa, /low-contrast-text/);
   assert.match(qa, /unloaded-webfonts/);
   assert.match(qa, /stuck-hidden-reveal/);
+  assert.match(qa, /svg-system-font-hero/);
   assert.match(qa, /privacy-gate\.mjs check-quality/);
   assert.match(qa, /light and dark app themes against both OS appearances, especially a light app on a dark OS/);
   assert.match(qa, /Native OS menus can be absent from DOM and page captures/);
