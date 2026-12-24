@@ -119,11 +119,15 @@ try {
   assert.match(run('routes').routes.find(g => g.job === 'review').why, /^(one|two)$/);
 
   file(join(global, 'tests.md'), 'Changed instructions beside SKILL.md');
-  assert.equal(run('routes').status, 'setup-required');
+  // One edited skill holds back only the jobs it belongs to
+  const partial = run('routes');
+  assert.equal(partial.status, 'refresh-needed');
+  assert.deepEqual(partial.routes.map(r => r.job), ['interview']);
+  assert.deepEqual(partial.pending, { skills: ['review'], removed: 0, jobs: ['review'] });
   renameSync(join(global, 'tests.md'), join(root, 'old-notes'));
   assert.equal(run('routes').status, 'ready');
   file(join(global, 'references/new.md'), 'Changed constraints');
-  assert.equal(run('routes').status, 'setup-required');
+  assert.equal(run('routes').status, 'refresh-needed');
   const changed = run('scan');
   assert.deepEqual(changed.skills.filter(s => s.review).map(s => s.id), [a.id]);
   assert.deepEqual(changed.groups.filter(g => g.review).map(g => g.job), ['review']);
@@ -133,7 +137,10 @@ try {
   renameSync(local, join(root, 'removed'));
   const removed = run('scan');
   assert.deepEqual(removed.removed, [b.id]);
-  assert(!run('routes').routes);
+  const afterRemoval = run('routes');
+  assert.equal(afterRemoval.status, 'refresh-needed');
+  assert.deepEqual(afterRemoval.routes.map(r => r.job), ['interview']);
+  assert.deepEqual(afterRemoval.pending, { skills: ['other', 'review'], removed: 1, jobs: ['review'] });
   const fallback = { job: 'review', members: [a.id], pick: a.id, why: 'Only remaining provider' };
   const other = removed.skills.find(s => s.name === 'other').id;
   run('save', { snapshot: removed.snapshot, groups: [fallback], excluded: [{ id: other, why: 'No host support' }] });
@@ -169,7 +176,10 @@ try {
   assert.equal(homeScan.skills.find(s => s.name === 'review').scope, 'shared');
 
   // From $HOME/Work/Repo with no direct .agents/skills, ancestor team-ops is discovered as workspace
-  assert.equal(run('routes', undefined, null, 'codex', [], childRepo).status, 'setup-required');
+  const inherited = run('routes', undefined, null, 'codex', [], childRepo);
+  assert.equal(inherited.status, 'refresh-needed');
+  assert.deepEqual(inherited.pending, { skills: ['team-ops'], removed: 0, jobs: [] });
+  assert.deepEqual(inherited.routes.map(r => r.job), defaults.map(g => g.job));
   const ancestorScan = run('scan', undefined, null, 'codex', [], childRepo);
   assert.notEqual(ancestorScan.profile, base.profile);
   assert.equal(ancestorScan.skills.find(s => s.name === 'review').scope, 'shared');

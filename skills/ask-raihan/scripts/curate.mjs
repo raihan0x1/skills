@@ -101,12 +101,15 @@ function run() {
     const groups = state?.groups || [];
     const excluded = state?.excluded || [];
     if (action === 'routes') {
-      if (!ready) return { status: 'setup-required', changed: changed.length, removed };
+      const usable = groups.filter(g => g.members.every(current));
+      if (!ready && !usable.length) return { status: 'setup-required', changed: changed.length, removed };
       const describe = id => {
         const { name, provider, scope, manual } = byId.get(id);
         return { id, name, provider, scope, manual };
       };
-      return { status: 'ready', total: skills.length, routes: groups.map(g => ({
+      const pending = ready ? undefined : { skills: changed.map(s => s.name).sort(), removed: removed.length,
+        jobs: groups.filter(g => !usable.includes(g)).map(g => g.job) };
+      return { status: ready ? 'ready' : 'refresh-needed', total: skills.length, pending, routes: usable.map(g => ({
         job: g.job, pick: describe(g.pick), why: g.why,
         basis: g.provisional ? 'provisional' : g.trials ? 'compared' : 'single',
         pending: g.provisional, alternatives: g.members.filter(id => id !== g.pick &&
