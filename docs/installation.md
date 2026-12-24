@@ -46,6 +46,7 @@ Use these prompts in Codex. In Claude Code or Antigravity, use `/ask-raihan` ins
 | --- | --- |
 | See what changed across your tracked packs | `$ask-raihan check` |
 | Look for new skills from Matt Pocock | `$ask-raihan check mattpocock/skills` |
+| Decide which skills in a pack are worth having | `$ask-raihan sort cursor/plugins` |
 | Review changes in the Cursor pack you installed | `$ask-raihan audit cursor/plugins` |
 | Compare one proposed update with your copy | `$ask-raihan audit tdd` |
 | Apply only that skill's reviewed update | `$ask-raihan update tdd` |

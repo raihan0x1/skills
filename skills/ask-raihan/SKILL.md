@@ -13,6 +13,7 @@ Answer in the user's language. Curate their available skills without assuming ev
 Handle these explicit commands first using the [maintenance guide](references/maintenance.md). Accept the host's equivalent invocation, including `/ask-raihan`. Preserve any source or skill scope. Treat ordinary requests like “update my app” as tasks to route.
 
 - `$ask-raihan check` lists upstream changes and new skills in tracked global packs. Leave the collection unchanged.
+- `$ask-raihan sort` gives every skill in a pack one place: installed skill, automated check, always-on rule or skipped, each with a reason. Propose only. Change nothing until the user approves a row.
 - `$ask-raihan audit` reviews every candidate in scope for findings, dependencies and overlap. Leave the collection unchanged.
 - `$ask-raihan update` includes the audit and applies only eligible improvements. Add a new skill only on an explicit `$ask-raihan update --add NAME`. Refresh affected choices after changes.
 

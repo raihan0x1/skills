@@ -66,10 +66,11 @@ Run these in chat whenever you want to check the GitHub packs you installed **gl
 | In Codex | What happens |
 | --- | --- |
 | `$ask-raihan check` | See which installed skills changed and which skills a pack added. |
+| `$ask-raihan sort OWNER/REPO` | Decide where each skill in a pack belongs: installed skill, automated check, `AGENTS.md` rule or skipped, with a reason. |
 | `$ask-raihan audit` | Inspect the changes, dependencies and overlap with skills you already have. |
 | `$ask-raihan update` | Run the audit, apply improvements that win a comparison and refresh affected picks. |
 
-Start with `$ask-raihan check mattpocock/skills` to look at just one pack. **Check and audit leave your collection untouched.** Updates run only on request. A new skill needs its own `$ask-raihan update --add NAME`.
+Start with `$ask-raihan check mattpocock/skills` to look at just one pack. **Check, sort and audit leave your collection untouched.** Updates run only on request. A new skill needs its own `$ask-raihan update --add NAME`.
 
 [Examples and requirements](./docs/installation.md#update-installed-skills) · [Project installs](./docs/installation.md#direct-cli-updates) · [How the review works](./skills/ask-raihan/references/maintenance.md)
 

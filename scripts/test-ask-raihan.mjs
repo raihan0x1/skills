@@ -132,6 +132,8 @@ for (const action of ['check', 'audit', 'update']) {
   for (const guide of [router, readme, installation]) assert(guide.includes(`$ask-raihan ${action}`));
   assert(maintenance.includes(`maintain.mjs" ${action}`));
 }
+for (const guide of [router, readme, installation]) assert(guide.includes('$ask-raihan sort'));
+for (const place of ['skip', 'check', 'rule', 'skill']) assert(maintenance.includes('| `' + place + '` |'));
 assert.match(maintenance, /--add/);
 assert.match(maintenance, /setup-required/);
 assert.match(readme, /~\/\.gemini\/config\/skills\//);
