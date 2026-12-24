@@ -49,7 +49,7 @@ export async function runWorkflowTests(browser, probe) {
     const report = verdict => {
       const evidence = join(root, 'qa.json');
       writeFileSync(evidence, JSON.stringify(verdict));
-      const result = run('example-vault', 'check-quality', '--evidence', evidence, '--json');
+      const result = run('privacy-gate', 'check-quality', '--evidence', evidence, '--json');
       const summary = JSON.parse(result.stdout);
       assert.equal(result.status, summary.eligible ? 0 : 1);
       assert.doesNotMatch(result.stdout, /Settings|name after reload/);

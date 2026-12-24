@@ -94,13 +94,13 @@ Recast shows the evidence and a way to test each fix. If you want changes, it wo
 | [Design First](./skills/recast/references/design-before-code.md) | “Redesign the orders page. Let me try it in HTML before you edit the app.” |
 | Direct Code | “Use the agreed layout in the real orders table. Skip the mockup.” |
 
-**Design First** saves interactive HTML in `.recast/mockups/`. Try it offline, request revisions and approve the latest version before Recast edits the app.
+**Design First** saves offline interactive HTML in `.recast/mockups/` with bundled local fonts, full in-scope pages, and live motion checked before preview. Try it locally, request revisions and approve the latest version before Recast edits the app.
 
-After implementation, Recast retests the live flow, accessibility, responsive layout and performance. Only `PASS` clears the check. A reproduced defect is `FAIL`, a missing prerequisite is `BLOCKED` and missing evidence is `UNVERIFIED`.
+After implementation, Recast retests live flows, accessibility (including dark-mode text contrast, webfont loading, reveal visibility and keyboard focus), responsive layout and performance. Only `PASS` clears the check. A reproduced defect is `FAIL`, a missing prerequisite is `BLOCKED` and missing evidence is `UNVERIFIED`.
 
-Recast works without a [private reference vault](./skills/recast/references/reference-vault.md). Saving a tested design for reuse requires your opt-in.
+Recast originates visual systems, asymmetric layouts and data-bound centerpieces from first principles — no external reference pack needed. When you supply URLs, HTML files or screenshots, it inspects them live in a browser before synthesizing.
 
-[Audit and direction](./skills/recast/references/audit-and-direction.md) · [QA checklist](./skills/recast/references/stateful-qa-critic.md) · [Skill instructions](./skills/recast/SKILL.md)
+[Audit and direction](./skills/recast/references/audit-and-direction.md) · [Creative synthesis](./skills/recast/references/creative-synthesis.md) · [QA checklist](./skills/recast/references/stateful-qa-critic.md) · [Skill instructions](./skills/recast/SKILL.md)
 
 ## Agent setup
 

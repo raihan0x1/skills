@@ -5,8 +5,8 @@
 The MIT License in [`LICENSE`](./LICENSE) (`Copyright (c) 2026 Raihan (raihan0x1)`) applies **only to original code, scripts, tests, and documentation authored by Raihan for `recast`**, including commercial use, modification, and redistribution:
 
 - Original files authored by Raihan under `skills/recast/`:
-  - `SKILL.md` and `references/{audit-and-direction,design-before-code,senior-craft-recipes,stateful-qa-critic,reference-vault}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
-  - `scripts/{slop-scan,dom-audit,vault-sync,example-vault,privacy-gate,preview}.mjs` *(original zero-dependency Node scripts; ambiguous Stitch-derived fallback recipes/direction tables have been held back locally and are excluded)*
+  - `SKILL.md` and `references/{audit-and-direction,creative-synthesis,design-before-code,senior-craft-recipes,stateful-qa-critic}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
+  - `scripts/{slop-scan,dom-audit,privacy-gate,preview}.mjs` *(original zero-dependency Node scripts)*
 - Recast-dedicated test, CI, and constraint artifacts in this repository:
   - `scripts/check-recast.mjs`, `scripts/test-recast-core.mjs`, `scripts/test-recast-flow.mjs`, `.github/workflows/recast.yml`
   - Only the `# Recast pagination` section of `CONSTRAINTS.md` (authored for Recast pagination checks; excluding any general or non-Recast repository constraints)
@@ -16,7 +16,6 @@ The MIT License in [`LICENSE`](./LICENSE) (`Copyright (c) 2026 Raihan (raihan0x1
 - Other skills and unrelated files in `raihan0x1/skills` (including `skills/ask-raihan/` and `scripts/{check-drift,test-ask-raihan,test-curation,test-maintenance}.mjs`, which are separately licensed under [`skills/ask-raihan/LICENSE`](../ask-raihan/LICENSE)).
 - Third-party adapted portions listed in Sections 2–4 below, which retain their original licenses.
 - External third-party skill repositories referenced in documentation or installed separately via a skills CLI.
-- Any machine-local BYO Reference Vault (`~/.agents/vaults/recast/`).
 
 ---
 
@@ -92,9 +91,3 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 No endorsement by any third-party author or project listed above is implied.
-
----
-
-## 5. Local BYO Reference Vaults & Held-Back Material (Excluded)
-
-`recast` supports an optional machine-local Bring-Your-Own (BYO) Reference Vault under `~/.agents/vaults/recast/`. Local reference packs (including commercially purchased design kits or personal exports) are **never** included in this repository, are **never** uploaded automatically, and remain governed by their respective vendor/owner terms. Purchasing a design kit for local reference does **not** establish permission to redistribute its contents or derivative recipes in a public repository; any recipes or fallback direction tables informed by such local kits are held back locally and excluded from public releases.

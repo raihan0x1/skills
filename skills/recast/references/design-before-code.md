@@ -1,59 +1,57 @@
 # Design Before Code
 
-Use only for Design First. The user should try the actual proposed flow, request changes in chat, and reopen it beside the conversation. No production edits, dependency changes or edits to project design docs during review.
+Use only for Design First. The user should try the actual proposed flow, typography, signature artifact, and motion in a browser, request changes in chat, and reopen revisions beside the conversation. Keep production code, dependencies, and project design docs untouched during review.
 
 ## 1. Keep review files local
 
-Work from the project root. Use a fresh private folder under `.recast/mockups/<run-id>/r01/` for each run and a new sibling for each revision. Never reuse or clear an old folder. Check for symlink escapes before writing. In Git, check `git check-ignore` and resolve the local exclusion file with `git rev-parse --git-path info/exclude`. If necessary, append `/.recast/mockups/` once to the local exclude file, preserving existing entries. Verify the result. Never stage previews, expose actual records, use external hosting or change tracked ignore files for a preview.
+Work from the project root. Use a fresh private folder under `.recast/mockups/<run-id>/r01/` for each run and a new sibling (`r02/`, `r03/`) for each revision. Never reuse or clear an old folder. Check for symlink escapes before writing. In Git, check `git check-ignore` and resolve the local exclusion file with `git rev-parse --git-path info/exclude`. If necessary, append `/.recast/mockups/` once to the local exclude file, preserving existing entries. Verify the result. Never stage previews, expose actual records, use external hosting, or change tracked ignore files for a preview.
 
-For a single screen, open directly on the proposed interface in a self-contained `index.html` with inline styles and classic scripts. Make the proposed task usable immediately. For multiple routes, share local assets so a change to one token or animation applies everywhere.
+For a single screen, open directly on the proposed interface in a self-contained `index.html` with local sibling fonts/assets and classic scripts so the proposed task works immediately. For multiple routes, share local assets so a change to one token, font, or animation applies everywhere.
 
 ```text
 .recast/mockups/<run-id>/r01/
-├── index.html      # Hub navigator linking every page + route status & batch overview
-├── tokens.css      # OKLCH Light + Dark parity tokens, on-stage tokens, type scale, spacing, radii
-├── shared.css      # App shell, layout primitives, buttons, tables, forms, modals, --ease-out, @starting-style
-├── motion.js       # Theme toggle (double-rAF flush), modals/drawers, sliding tabs, instant tooltips, toast, Cmd+K
-└── <page>.html     # 1 file per page using realistic domain copy & data extracted in Phase 1
+├── index.html      # Hub navigator linking every page + route status (or direct screen for 1 route)
+├── fonts/          # Bundled local .woff2 font files (zero CDN, zero system-font fallback)
+├── tokens.css      # @font-face + OKLCH/color-mix Light & Dark parity tokens, --panel tokens, scale, spacing
+├── shared.css      # App shell, asymmetric grids, buttons, tables, forms, modals, --ease-out, @starting-style
+├── motion.js       # Theme toggle (double-rAF flush), modals/drawers, sliding tabs, instant tooltips, toast, Cmd+K, signature artifact
+└── <page>.html     # 1 file per in-scope page using realistic domain copy & data extracted in Phase 1
 ```
-
-**Strict mockup rules:**
-- **Zero CDN and zero network requests.** Use inline assets or sibling files. Load shared JavaScript with a classic `<script src="./motion.js" defer></script>`. Avoid module loading and `fetch()`. Test over `file://` so double-clicking the entry also works.
-- **Sanitized realistic product truth:** Populate pages with authentic navigation labels, layout density, table columns, and sanitized realistic placeholder values adapted from the Phase 1 repo audit (never lorem ipsum, never invented marketing filler, never Wave-2 slop pile-ups, and never live user PII, secrets, or tokens).
-- **Live craft & motion feel:** Wire the real core interactions that fit the product's Visitor Mode from the agreed brief -- Light/Dark toggle (`color-scheme`), `scale(0.96)` button press (`150ms --ease-out`), origin-aware `@starting-style` popovers/modals/drawers, sliding active tab indicator, instant `[data-instant]` tooltips, SVG self-drawing checkmark on copy/checkbox, input clear dissolve, skeleton reveal, and `Cmd+K` when `Operate >= 4` routes. Keep niche animations contextual to actual widgets in the app.
-- **Preserve product semantics:** Keep required confirmation flows (`ConfirmDialog` for payments, approvals, irreversible ops), table action slot alignment, and pagination geometry visible in the mockup so slicing inherits honest UX.
 
 ---
 
-## 2. Page Coverage & Large-App Batching
+## 2. Full `r01` Ready Gate (Strict Mockup Rules)
 
-- **Small and medium projects (`<= 6` routes).** Build every in-scope page in one pass. Add the navigation hub only for multiple routes.
-- **Large apps (`> 6` routes/pages):** Group routes by module or layout archetype (e.g., *Core/Dashboard*, *Data/Tables*, *Forms/Settings*, *Auth/Public*) and work in batches:
-  1. **Batch 1 (`4-6` core & unique-pattern pages + shared CSS/JS):** Cover every distinct layout archetype, shell, primary table/form, modal/drawer, and signature motion where applicable. List all remaining grouped routes clearly in `index.html`.
-  2. Review and lock the visual direction, tokens, shell, and motion with the user on Batch 1 first so major layout changes never trigger rework across 15+ files.
-  3. Once Batch 1 clicks, ask the user whether to **generate Batch 2+ HTML for the remaining pages** (full 100% HTML coverage) or **explicitly approve implementation of all remaining routes** using the locked blueprint.
+Complete all five criteria on `r01` **before** presenting the preview to the user so the first revision feels ship-ready rather than a rough wireframe:
+
+1. **Zero CDN & Bundled Local `.woff2` Fonts:** Make zero network requests so double-clicking over `file://` works offline. Copy real `.woff2` font files from the project, installed packages (`@fontsource`), or local caches into `./fonts/` and load them via `@font-face` in `tokens.css`. Load shared JavaScript with classic `<script src="./motion.js" defer></script>` (avoid ES module loading and `fetch()` over `file://`). Verify `document.fonts` reports loaded faces with zero `unloaded-webfonts` issues so `r01` never degrades silently to OS system or `Menlo` fallback fonts.
+2. **Complete In-Scope Page Coverage:**
+   - **Small and medium projects (`<= 6` routes):** Build **every** in-scope page on `r01` with complete navigation links and working subpage flows (never ship 1 fleshed-out route alongside empty stubs). Add the hub navigator only when multiple routes exist.
+   - **Large apps (`> 6` routes/pages):** Group routes by module or layout archetype (*Core/Dashboard*, *Data/Tables*, *Forms/Settings*, *Auth/Public*) and ship **Batch 1 (`4-6` core & unique-pattern pages + shared CSS/JS/fonts)** first, listing all remaining grouped routes in `index.html`. Once Batch 1 is locked, ask whether to generate Batch 2+ HTML or explicitly approve implementation of all remaining routes from the locked blueprint.
+3. **Sanitized Realistic Product Truth:** Populate every page with authentic navigation labels, layout density, table columns, and sanitized realistic placeholder values adapted from the Phase 1 audit -- never lorem ipsum, never invented marketing filler, never Wave-2 slop pile-ups, and never live user PII, secrets, or tokens.
+4. **Live Signature Artifact & Full Choreography on `r01`:** Wire the agreed bespoke signature artifact (CSS `cqw`, inline SVG, Canvas 2D, or direct-manipulation control) AND page/micro choreography right in `r01`: Light/Dark toggle (`color-scheme`), inverted active pills, `scale(0.96)` press (`150ms --ease-out`), origin-aware `@starting-style` overlays, sliding active tab indicator, instant `[data-instant]` tooltips, SVG self-drawing checkmark, fail-open scroll reveals, and `Cmd+K` when `Operate >= 4` routes. Preserve required confirmation flows (`ConfirmDialog`), table action slot alignment, and pagination geometry.
+5. **Pre-Presentation Self-Audit (DOM + Visual Check):** Open the local entry in a headless/test browser, run `node <skill-dir>/scripts/dom-audit.mjs --print` across desktop (`1440x900`) and mobile (`390x844`) in **both light and dark**, and inspect rendered screenshots yourself. Resolve any `low-contrast-text`, `low-contrast-control`, `unloaded-webfonts`, `stuck-hidden-reveal`, overflow, or hit-target defect **before** showing `r01` to the user. Exercise core paths, links, keyboard, interrupted motion, and empty/error states. This is a prototype check only.
 
 ---
 
 ## 3. Open the revision
 
-1. Open the local entry in a test browser. Evaluate the IIFE printed by `node <skill-dir>/scripts/dom-audit.mjs --print` on desktop and mobile, light and dark. Exercise the core path, links, keyboard, interrupted motion and empty/error states. Resolve layout and contrast defects. This is a prototype check only.
-2. Pick **one** available surface below, honoring the user's preference. Always give a clickable absolute file link, revision, suggested action and known simulation limits. Keep chat and preview visible together where possible.
+Pick **one** available surface below, honoring the user's preference. Always provide a clickable absolute file link, revision number, suggested action to try, and known simulation limits. Keep chat and preview visible together where possible.
 
 | Environment | How to open |
 |---|---|
 | Orca with a bundled CLI | Run `node "<skill-dir>/scripts/preview.mjs" ".recast/mockups/<run-id>/r01/index.html" --orca`. The helper uses `ORCA_CLI_COMMAND` to open a new browser pane on the right. Keep its returned page ID. Check the loaded title or a unique control on that page. |
 | Claude or Codex with an embedded preview | Use the same command with `--describe` to obtain the encoded file URL, then open it in the host's own side panel if it supports local HTML and relative assets. Use the actual available preview tool. Never upload files to get a preview. |
-| Local terminal or unavailable embedded preview | Omit flags to request the default browser via macOS `open`, Linux `xdg-open` or the Windows URL handler. If Orca refuses a local URL or cannot split, use this fallback once. |
+| Local terminal or unavailable embedded preview | Omit flags to request the default browser via macOS `open`, Linux `xdg-open`, or the Windows URL handler. If Orca refuses a local URL or cannot split, use this fallback once. |
 | Remote, headless or opener unavailable | Use `--describe` and give the local path plus a way to open the whole folder on the user's machine. A `link-only` result means no browser was launched. |
 
 A launch request does not prove the user sees the page. On error give the path and reason. Avoid duplicate tabs and do not replace a user's unrelated browser page.
 
 ## 4. Revise and hand off
 
-- Invite the user to try a concrete task, then ask what to revise or whether to implement this revision. Wait. Never interpret silence, preview generation, a design preference or a prototype check as implementation approval.
-- For each change, preserve previous work, including user edits. Copy only the editable local assets to a new revision, update the affected screens and shared files, and rerun the checks. State what changed and why. Reuse the same preview pane. In Orca get the new URL with `--describe`, confirm the pinned tab still shows this run, then use the bundled CLI's `goto --page <id> --url <url> --json`. If the tab has been repurposed, create a new preview. Offer another revision or implementation.
-- After **explicit approval of this revision for implementation**, record the revision, scope, approved interactions and outstanding limitations under its own `_approved/` directory. Revisions invalidate earlier approval. When asked for a prototype only, deliver it and stop.
+- Invite the user to try a concrete task, then ask what to revise or whether to implement this revision. Wait. Never interpret silence, preview generation, a design preference, or a prototype check as implementation approval.
+- For each change, preserve previous work, including user edits. Copy only the editable local assets (including `./fonts/`) to a new revision (`r02/`, `r03/`), update the affected screens and shared files, and rerun the `dom-audit.mjs` + screenshot self-audit. State what changed and why. Reuse the same preview pane: in Orca get the new URL with `--describe`, confirm the pinned tab still shows this run, then use the bundled CLI's `goto --page <id> --url <url> --json` (create a new preview if the tab was repurposed). Offer another revision or implementation.
+- After **explicit approval of this revision for implementation**, record the revision, scope, approved interactions, and outstanding limitations under its own `_approved/` directory. Revisions invalidate earlier approval. When asked for a prototype only, deliver it and stop.
 - Translate the approved design into project primitives and real data, then go directly to Phase 4. Leave review files local unless the user requests cleanup.
 
 ---

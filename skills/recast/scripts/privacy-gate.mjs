@@ -1,25 +1,26 @@
 #!/usr/bin/env node
-// Zero-dep metadata validator, self-reported quality threshold checker, and heuristic
-// privacy/secret pattern pre-screen for `recast`.
-// Pure JS (node:fs, node:path only -- zero network, zero child_process, zero env reads).
+// Zero-dep self-reported QA verdict checker and heuristic privacy/secret pattern
+// pre-screen for `recast`. Pure Node built-ins only -- zero network, zero child_process,
+// zero env reads, zero automatic uploads.
+//
+// Usage:
+//   node privacy-gate.mjs check-quality --evidence <evidence.json> [--json]
+//   node privacy-gate.mjs check-privacy <file-or-dir> [--strict-public] [--json]
+//   node privacy-gate.mjs --self-test
 //
 // LIMITATIONS:
 //   - Privacy scanning uses bounded regex heuristics for common secret/PII/path patterns.
 //     It is ONLY a pre-screen, NOT a guarantee of privacy, PII removal, or IP clearance.
 //   - Quality checks evaluate caller-supplied evidence JSON; human reviewers must
-//     independently verify builds, DOM/a11y/responsive/performance checks, and licensing.
+//     independently verify builds, DOM/a11y/responsive/performance checks, and flows.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, extname, join, relative, resolve } from 'node:path';
-
-export const ALLOWED_PUBLIC_LICENSES = new Set(['MIT', 'CC0-1.0', 'Apache-2.0', 'CC-BY-4.0']);
-export const ALLOWED_SURFACES = new Set(['dashboard', 'landing', 'portfolio', 'mobile', 'system']);
-export const ALLOWED_POLARITIES = new Set(['light', 'dark', 'both']);
+import { pathToFileURL } from 'node:url';
 
 export const PRIVACY_DISCLAIMER =
   'Heuristic pattern pre-screen only (not a guarantee of privacy, PII removal, or IP/licensing clearance); mandatory human review required.';
 
-const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,48}$/;
 const TEXT_EXTS = new Set(['.md', '.txt', '.json', '.mjs', '.js', '.ts', '.tsx', '.jsx', '.css', '.html', '.yml', '.yaml']);
 const IGNORE_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', '.next']);
 
@@ -42,8 +43,8 @@ const SECRET_RULES = [
 
 const PUBLIC_HYGIENE_RULES = [
   { id: 'local-home-path', re: /(?:\/Users\/[A-Za-z0-9._-]+|\/home\/[A-Za-z0-9._-]+|C:\\Users\\[A-Za-z0-9._-]+)/g, msg: 'Machine-specific local user path detected' },
-  { id: 'raw-stitch-pack-ref', re: /\bstitch_[a-z0-9_]{3,}\b/gi, msg: 'Raw local Stitch vault pack identifier detected' },
-  { id: 'private-vault-stitch-path', re: /~\/\.agents\/vaults\/recast\/stitch\b/g, msg: 'Direct local Stitch vault path detected' },
+  { id: 'raw-stitch-pack-ref', re: /\bstitch_[a-z0-9_]{3,}\b/gi, msg: 'Raw local Stitch pack identifier detected' },
+  { id: 'private-vault-path', re: /~\/\.agents\/vaults\/recast\b/g, msg: 'Direct local vault path detected' },
   {
     id: 'non-example-email',
     re: /\b[A-Za-z0-9._%+-]+@(?!(?:[A-Za-z0-9-]+\.)*example\.(?:com|org|net)\b|users\.noreply\.github\.com\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
@@ -54,7 +55,7 @@ const PUBLIC_HYGIENE_RULES = [
     re: /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]+\.(?:internal|corp|lan|local))\b/gi,
     msg: 'Private/internal network address detected',
   },
-  { id: 'embedded-data-image', re: /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{120,}/gi, msg: 'Embedded base64 image payload detected (keep public proposals abstract text only)' },
+  { id: 'embedded-data-image', re: /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{120,}/gi, msg: 'Embedded base64 image payload detected' },
 ];
 
 export function scanPrivacy(text, { strictPublic = false, sourcePath = '' } = {}) {
@@ -125,45 +126,6 @@ export function scanPathPrivacy(targetPath, { strictPublic = false } = {}) {
   };
 }
 
-export function validateMetadataFields({ slug, surface, polarity, archetype, domain = '', sourceRef = '' }) {
-  const errors = [];
-  if (!SLUG_RE.test(slug || '')) {
-    errors.push('Invalid slug "' + (slug || '') + '": use 2-49 lowercase letters, numbers, and hyphens.');
-  }
-  const surfaces = String(surface || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-  if (!surfaces.length || surfaces.some((s) => !ALLOWED_SURFACES.has(s))) {
-    errors.push('Invalid surface "' + (surface || '') + '": allowed values are ' + [...ALLOWED_SURFACES].join(', ') + '.');
-  }
-  const normPolarity = String(polarity || '').toLowerCase().trim();
-  if (!ALLOWED_POLARITIES.has(normPolarity)) {
-    errors.push('Invalid polarity "' + (polarity || '') + '": allowed values are ' + [...ALLOWED_POLARITIES].join(', ') + '.');
-  }
-  const cleanArchetype = String(archetype || '').trim();
-  if (!cleanArchetype || cleanArchetype.length > 80 || /[\r\n|\x60]/.test(cleanArchetype)) {
-    errors.push('Invalid archetype: required, <= 80 chars, single-line without pipe/backtick characters.');
-  }
-  const cleanDomain = String(domain || '').trim();
-  if (cleanDomain.length > 120 || /[\r\n|\x60]/.test(cleanDomain)) {
-    errors.push('Invalid domain: <= 120 chars, single-line without pipe/backtick characters.');
-  }
-  const cleanSourceRef = String(sourceRef || '').trim();
-  if (cleanSourceRef.length > 100 || /[\r\n|\x60]/.test(cleanSourceRef)) {
-    errors.push('Invalid sourceRef: <= 100 chars, single-line without pipe/backtick characters.');
-  }
-  return {
-    ok: errors.length === 0,
-    errors,
-    normalized: {
-      slug,
-      surface: surfaces.join(','),
-      polarity: normPolarity,
-      archetype: cleanArchetype,
-      domain: cleanDomain,
-      sourceRef: cleanSourceRef || 'recast-run',
-    },
-  };
-}
-
 /** @param {Record<string, unknown>} [evidence] */
 export function evaluateQualityGate(evidence = {}) {
   const passed = [];
@@ -173,7 +135,7 @@ export function evaluateQualityGate(evidence = {}) {
     (ok ? passed : failed).push(id);
     if (broken) defect = true;
   }
-  const text = value => typeof value === 'string' && value.trim().length > 0;
+  const text = (value) => typeof value === 'string' && value.trim().length > 0;
   const data = evidence && typeof evidence === 'object' && !Array.isArray(evidence) ? evidence : {};
   for (const id of ['dom_audit_pass', 'project_checks_pass', 'rendered_ui_pass', 'accessibility_pass', 'responsive_pass', 'performance_pass']) {
     check(id, data[id] === true, data[id] === false);
@@ -183,13 +145,17 @@ export function evaluateQualityGate(evidence = {}) {
     check(id, count === 0, id !== 'unresolved_reviews_count' && typeof count === 'number' && Number.isInteger(count) && count > 0);
   }
   const flows = Array.isArray(data.flows) ? data.flows : [];
-  check('flows', flows.length > 0 && flows.every(flow =>
-    text(flow?.action) && text(flow.expected) && text(flow.observed) && flow.pass === true
-  ), flows.some(flow => flow?.pass === false));
+  check(
+    'flows',
+    flows.length > 0 && flows.every((flow) => text(flow?.action) && text(flow.expected) && text(flow.observed) && flow.pass === true),
+    flows.some((flow) => flow?.pass === false),
+  );
 
   // Old reports can supply negative evidence, never a substitute for live checks.
   if ('critic_verdict' in data) check('critic_verdict', data.critic_verdict === 'ship');
-  if ('visual_gate_verdict' in data) check('visual_gate_verdict', data.visual_gate_verdict === 'PASS_DEFECT_GATE' || data.visual_gate_verdict === 'NATIVE_VERIFIED');
+  if ('visual_gate_verdict' in data) {
+    check('visual_gate_verdict', data.visual_gate_verdict === 'PASS_DEFECT_GATE' || data.visual_gate_verdict === 'NATIVE_VERIFIED');
+  }
   for (const id of ['blocked', 'unverified']) {
     if (id in data) check(id, Array.isArray(data[id]) && data[id].length === 0);
   }
@@ -199,8 +165,81 @@ export function evaluateQualityGate(evidence = {}) {
     verdict,
     eligible: verdict === 'PASS',
     self_reported_input: true,
-    note: 'Evaluates supplied evidence only. Reviewers must confirm the actual checks before public curation.',
+    note: 'Evaluates supplied evidence only. Reviewers must confirm the actual checks independently.',
     passed_criteria: passed,
     failed_criteria: failed,
   };
+}
+
+function getFlag(args, flag, fallback = '') {
+  const i = args.indexOf(flag);
+  return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
+}
+
+function runSelfTest() {
+  const clean = scanPrivacy('Synthetic contact test@sub.example.com uses oklch(0.14 0.008 250).', { strictPublic: true });
+  const leaky = scanPrivacy('sk-proj-1234567890abcdefghijklmno /Users/alice/work stitch_secret_pack ceo@acme-corp.io 10.0.4.21', { strictPublic: true });
+  const goodEv = {
+    dom_audit_pass: true, dom_issues_count: 0, unresolved_reviews_count: 0, wiring_dropped: 0,
+    wave2_pileup_files: 0, project_checks_pass: true, rendered_ui_pass: true,
+    flows: [{ action: 'Save', expected: 'Persisted', observed: 'Persisted after reload', pass: true }],
+    accessibility_pass: true, responsive_pass: true, performance_pass: true,
+  };
+  const checks = [
+    ['clean text passes strictPublic', clean.ok && clean.heuristic_only],
+    ['leaky text catches secret/path/stitch/email/IP', !leaky.ok && leaky.blocking.length >= 5],
+    ['valid evidence returns PASS', evaluateQualityGate(goodEv).verdict === 'PASS'],
+    ['failing flow returns FAIL', evaluateQualityGate({ ...goodEv, flows: [{ ...goodEv.flows[0], pass: false }] }).verdict === 'FAIL'],
+    ['blocked list returns BLOCKED', evaluateQualityGate({ ...goodEv, blocked: ['OS menu'] }).verdict === 'BLOCKED'],
+    ['unresolved review returns UNVERIFIED', evaluateQualityGate({ ...goodEv, unresolved_reviews_count: 1 }).verdict === 'UNVERIFIED'],
+  ];
+  let pass = true;
+  for (const [label, ok] of checks) {
+    console.log((ok ? 'PASS ' : 'FAIL ') + label);
+    if (!ok) pass = false;
+  }
+  process.exit(pass ? 0 : 1);
+}
+
+const isCli = process.argv[1] && existsSync(process.argv[1]) && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
+if (isCli) {
+  const args = process.argv.slice(2);
+  if (args.includes('--self-test')) {
+    runSelfTest();
+  } else {
+    const cmd = args[0];
+    const asJson = args.includes('--json');
+    if (cmd === 'check-privacy') {
+      const target = args[1];
+      if (!target || target.startsWith('--') || !existsSync(target)) {
+        console.error('Usage: node privacy-gate.mjs check-privacy <file-or-dir> [--strict-public] [--json]');
+        process.exit(2);
+      }
+      const res = scanPathPrivacy(target, { strictPublic: args.includes('--strict-public') });
+      if (asJson) console.log(JSON.stringify(res, null, 2));
+      else {
+        console.log('Privacy pattern pre-screen (' + (res.strict_public ? 'strict-public' : 'local') + '): ' + (res.ok ? '0 KNOWN-PATTERN HITS' : 'BLOCKED'));
+        console.log('  Note: ' + res.note);
+        for (const f of [...res.blocking, ...res.warnings]) console.log('  [' + f.id + '] ' + f.source + ': ' + f.msg);
+      }
+      process.exit(res.ok ? 0 : 1);
+    } else if (cmd === 'check-quality') {
+      const evPath = getFlag(args, '--evidence');
+      if (!evPath || !existsSync(evPath)) {
+        console.error('Usage: node privacy-gate.mjs check-quality --evidence <evidence.json> [--json]');
+        process.exit(2);
+      }
+      const res = evaluateQualityGate(JSON.parse(readFileSync(evPath, 'utf8')));
+      if (asJson) console.log(JSON.stringify(res, null, 2));
+      else {
+        console.log('Quality threshold check (self-reported): ' + res.verdict);
+        console.log('  Note: ' + res.note);
+        for (const f of res.failed_criteria) console.log('  - ' + f);
+      }
+      process.exit(res.eligible ? 0 : 1);
+    } else {
+      console.error('Usage: node privacy-gate.mjs check-quality|check-privacy|--self-test');
+      process.exit(2);
+    }
+  }
 }

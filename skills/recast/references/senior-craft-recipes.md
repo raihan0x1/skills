@@ -15,7 +15,7 @@ Load for the **Phase 2 polish plan and Phase 3 implementation** of `recast`. Imp
 | `Rare / first-run` (onboarding, empty reveal, milestone completion) | Stagger semantic chunks `30-50ms` (capped `<= 300ms` total); subtle anticipation, follow-through, natural arcs, or `bounce: 0.15` spring allowed. |
 
 ### B. Motion Tokens, Press Physics & Square Icon Button Variant
-Never use `ease-in` on UI or `transition: all` or `hover:scale-102` on cards. Always include a dedicated **square `size="icon"` button** (`h-8 w-8 p-0`) so icon actions share identical geometry across table rows and toolbars.
+Use custom easing curves instead of `ease-in`, name exact transitioned properties instead of `transition: all`, and keep cards free of `hover:scale-*` jitter. Include a dedicated **square `size="icon"` button** (`h-8 w-8 p-0`) so icon actions share identical geometry across table rows and toolbars.
 
 ```css
 :root {
@@ -34,49 +34,48 @@ Never use `ease-in` on UI or `transition: all` or `hover:scale-102` on cards. Al
 ```
 
 ### C. Origin-Aware Interruptible Overlays, Drawers & Gestures
-- **Never animate from `scale(0)`.** Start popovers/dropdowns at `scale(0.96); opacity: 0` and modals at `scale(0.98); opacity: 0`.
+- **Start overlays near final scale:** Start popovers/dropdowns at `scale(0.96); opacity: 0` and modals at `scale(0.98); opacity: 0` (never from `scale(0)`).
 - **Origin from trigger:** Set `transform-origin` toward the trigger (`var(--popover-origin)` / `--radix-popper-transform-origin`); modals remain `center`.
-- **Interruptible CSS transitions (`@starting-style` + `overlay` + `transition-behavior: allow-discrete`):** Reverses smoothly mid-flight if closed at 30%. Set `pointer-events: none` the instant close starts so clicks behind the overlay never get swallowed.
+- **Interruptible CSS transitions (`@starting-style` + `overlay` + `transition-behavior: allow-discrete`):** Reverses smoothly mid-flight if closed at 30%. Set `pointer-events: none` the instant close starts so clicks behind the overlay succeed immediately.
 - **Swipe-to-dismiss sheets & rubber-banding:** Dismiss mobile sheets/drawers by distance threshold OR flick velocity (`Math.abs(distance) / elapsedMs > 0.11`), applying non-linear rubber-band resistance past drag edges and `overscroll-behavior: contain` inside overlays.
-- **Expand same element / View Transitions API:** Use `document.startViewTransition` or React `<ViewTransition>` / Motion `layoutId` (unique per pair, never shared across unrelated rows) for shared-element continuity and hierarchical nav (`nav-forward` / `nav-back`), keeping lateral tabs instant or subtle fade.
-- **Reveal with masks (`clip-path: inset()`):** Use `clip-path: inset(0 100% 0 0)` -> `inset(0 0 0 0)` for hold-to-confirm destructive fills, sliding active tab color overlays, or clean content mask reveals without extra layout cost.
+- **Shared-element & mask transitions:** Use `document.startViewTransition` (or React `<ViewTransition>` / unique Motion `layoutId`) for hierarchical navigation and filter morphs; use `clip-path: inset(0 100% 0 0)` -> `inset(0 0 0 0)` for hold-to-confirm fills, sliding active tab overlays, or crisp mask reveals.
 
-### D. High-Craft Micro-Interactions Pack (Zero Dependency Bloat!)
-1. **Icon crossfade with blur + self-drawing checkmark (`stroke-dashoffset`):** Stack icons in `[grid-area: 1/1]` (`inline-grid`) with `scale(0.3) opacity(0) blur(3px)` <-> `scale(1) opacity(1) blur(0)`. For Copy -> Copied or Checkbox check, animate the SVG check path via `stroke-dasharray: 24; stroke-dashoffset: 24 -> 0` (`220ms var(--ease-out)`).
-2. **Pulse to confirm:** On save/copy/toggle confirmation, apply a single subtle 200ms scale settle (`1 -> 1.04 -> 1`) paired with a static label/icon change (never motion-only!).
-3. **Input clear with dissolve:** Show an inline clear icon button inside search/filter inputs only when non-empty, transitioning opacity/blur cleanly (`140ms var(--ease-out)`) and returning focus to the input on click.
-4. **Error state shake:** Single-shot horizontal nudge (`-4px -> 4px -> -2px -> 0`, `240ms`, never looping) on failed submit, preserving all typed input and focusing the first invalid field.
-5. **Skeleton -> smooth reveal & organic shimmer:** Match skeleton bar height to full `line-height` (zero vertical jump), use a subtle linear gradient shimmer (never frantic opacity blinking), and crossfade settled content (`160ms var(--ease-out)`).
-6. **Number pop-in & tabular stability:** Apply `font-variant-numeric: tabular-nums` to all figures; use subtle vertical pop-in (`translateY(4px) opacity(0) -> 0/1`, `180ms`) only on live metric updates (never blocking interaction).
-7. **Custom instant tooltips (`[data-instant]`):** First hover waits `~350ms` to avoid noise; once one tooltip opens, moving to adjacent toolbar/row icons opens tooltips in **`0ms`** (`transition-duration: 0ms`) with crisp high-contrast styling -- replacing slow/ugly native `title="..."` tooltips.
-8. **Stage the focus:** Dim non-active background cleanly via subtle scrim (`dialog::backdrop`) when modals/command palettes open; suppress all transitions on theme toggle via temporary `*{transition:none!important}` + `void document.body.offsetHeight` flush + double `requestAnimationFrame`.
-9. **Scoped `prefers-reduced-motion`:** Under reduced motion, retain opacity/color state feedback (`80-100ms`) and drop translate, scale, blur, and stagger.
+### D. High-Craft Micro-Interactions Pack (Zero Dependency Bloat)
+1. **Icon crossfade with blur + self-drawing checkmark (`stroke-dashoffset`):** Stack icons in `[grid-area: 1/1]` (`inline-grid`) with `scale(0.3) opacity(0) blur(3px)` <-> `scale(1) opacity(1) blur(0)`. Animate Copy -> Copied or Checkbox check paths via `stroke-dasharray: 24; stroke-dashoffset: 24 -> 0` (`220ms var(--ease-out)`).
+2. **Pulse to confirm:** On save/copy/toggle confirmation, pair a single subtle 200ms scale settle (`1 -> 1.04 -> 1`) with a static label/icon change (never motion-only).
+3. **Input clear with dissolve:** Show an inline clear icon button inside search/filter inputs only when non-empty (`140ms var(--ease-out)`), returning focus to the input on click.
+4. **Error state shake:** Single-shot horizontal nudge (`-4px -> 4px -> -2px -> 0`, `240ms`, non-looping) on failed submit while preserving all typed input and focusing the first invalid field.
+5. **Skeleton -> smooth reveal & organic shimmer:** Match skeleton bar height to full `line-height` (zero vertical jump), use subtle gradient shimmer, and crossfade settled content (`160ms var(--ease-out)`).
+6. **Number pop-in & tabular stability:** Apply `font-variant-numeric: tabular-nums` to all figures; use subtle vertical pop-in (`translateY(4px) opacity(0) -> 0/1`, `180ms`) on live updates without blocking input.
+7. **Custom instant tooltips (`[data-instant]`):** First hover waits `~350ms`; once open, moving to adjacent toolbar/row icons opens tooltips in **`0ms`** (`transition-duration: 0ms`) with crisp high-contrast styling -- replacing slow native `title="..."` tooltips.
+8. **Stage the focus & flush theme toggles:** Dim background via subtle `dialog::backdrop` scrim when modals/command palettes open; suppress transitions during theme toggles via temporary `*{transition:none!important}` + `void document.body.offsetHeight` flush + double `requestAnimationFrame`.
+9. **Scoped `prefers-reduced-motion`:** Retain `80-100ms` opacity/color state feedback while dropping translate, scale, blur, and stagger.
 
 ---
 
 ### E. Pick a response for a real state change
 
-Treat the examples as a menu. Define trigger → pending → success or recovery → interruption → reduced-motion behavior. Keep meaning in text, focus and accessible state even when animation is disabled.
+Define `trigger -> pending -> success or recovery -> interruption -> reduced-motion` behavior. Keep meaning in text, focus, and accessible state even when animation is disabled.
 
 | Observed friction | Candidate response | Check in QA |
 |---|---|---|
-| A toggle, checkbox, radio, rating or slider gives no feedback | Change the state on the control. Try a subtle press and spring release or draw a check on success. | Repeated input reverses immediately. Keyboard state and label stay accurate. |
-| Sending, copying, uploading or downloading feels stuck | Swap the label in place, show measured progress when available or an indeterminate status otherwise. | Show completion only after confirmation. Exercise failure, retry and duplicate input. |
-| Loading a list shifts the layout | Reserve the final dimensions with skeletons or a local placeholder. Keep usable previous data while refreshing. | No jumping targets, fake counts or stale results after rapid searches. |
-| Expanding search, a menu, a sheet, a preview or an accordion loses context | Expand from the trigger. Try an ease-out over 200–300 ms. Keep focus and dismissal predictable. | Reverse mid-transition and use Escape. Check narrow screens, safe areas and keyboard reach. |
-| Switching tabs, grid/list, sorting or changing a chart hides what changed | Preserve the selected item and spatial origin. Try a stagger of up to 50 ms per item for a small reveal. | Never queue long cascades or delay repeated work. Check counts, focus and Back. |
-| Drag, swipe or hover hides an action | Provide visible buttons and a keyboard path for reorder, dismiss and delete. | Undo must really reverse the action. Confirm irreversible steps. Test touch and pointer exit. |
-| A form fails or saves twice | Preserve input and describe the error near its field. Use supported autofill, request guards and the existing idempotency contract where available. | Double-submit under slow network, retry safely and verify persistence. A disabled button alone cannot guarantee idempotency. |
+| A toggle, checkbox, radio, rating, or slider gives no feedback | Change control state immediately; pair subtle press/spring settle or drawn check on success. | Repeated input reverses immediately. Keyboard state and label stay accurate. |
+| Sending, copying, uploading, or downloading feels stuck | Swap the label in place (`inline-grid`), show measured progress or indeterminate status. | Show completion only after confirmation. Exercise failure, retry, and duplicate input. |
+| Loading a list shifts the layout | Reserve final dimensions with skeletons or local placeholder; keep usable previous data while refreshing. | No jumping targets, fake counts, or stale results after rapid searches. |
+| Expanding search, menu, sheet, preview, or accordion loses context | Expand from trigger with ease-out over `200-300ms`; keep focus and dismissal predictable. | Reverse mid-transition and use Escape. Check narrow screens, safe areas, and keyboard reach. |
+| Switching tabs, grid/list, sorting, or changing a chart hides what changed | Preserve selected item and spatial origin; cap small reveal stagger at `<= 50ms`/item. | Never queue long cascades or delay repeated work. Check counts, focus, and Back. |
+| Drag, swipe, or hover hides an action | Provide visible buttons and a keyboard path for reorder, dismiss, and delete. | Undo genuinely reverses the action. Confirm irreversible steps. Test touch and pointer exit. |
+| A form fails or saves twice | Preserve input and describe error near its field; use autofill, request guards, and idempotency contract. | Double-submit under slow network, retry safely, and verify persistence. |
 
-Prefer a clear endpoint over decorative motion. Reserve exaggeration, anticipation, arcs, stagger, follow-through or a celebratory effect for a meaningful, infrequent event. Skip effects that delay, distract, blur content or break reduced-motion preferences. Use safe insets on edge controls, stable tabular numbers for changing metrics and balanced line breaks for headings where helpful.
+---
 
 ## 2. Data-Heavy Frontend Engineering Patterns (Senior FE Craft Floor)
 
-### A. Fixed-Slot Table Action Column (Zero Row-Shift Contract!)
-**Root rule:** Every row in a data table must align identical action controls on the exact same vertical X-axis (`<= 1px` drift across all rows).
+### A. Fixed-Slot Table Action Column (Zero Row-Shift Contract)
+Every row in a data table must align identical action controls on the exact same vertical X-axis (`<= 1px` drift across all rows):
 - Use a dedicated **square icon button (`size="icon"`, `h-8 w-8 p-0`)** for every icon-only row action.
-- Lay out the Actions cell in a deterministic flex/grid slot sequence where every slot has a fixed width.
-- **When a conditional action is already active (e.g., `is_default === true`), render its active/disabled visual state in the SAME square slot** (e.g., filled `IconStarFilled` disabled button with instant tooltip `"Current default"`), NEVER `null` and NEVER a guessed-width `<span>`!
+- Lay out the Actions cell in a deterministic flex/grid slot sequence where every slot keeps a fixed width.
+- **When a conditional action is already active (e.g., `is_default === true`), render its active/disabled visual state in the SAME square slot** (e.g., filled `IconStarFilled` disabled button with instant tooltip `"Current default"`), never `null` and never a guessed-width `<span>`.
 
 ```tsx
 <div className="inline-flex items-center justify-end gap-1">
@@ -113,34 +112,33 @@ Prefer a clear endpoint over decorative motion. Reserve exaggeration, anticipati
 ### Single-Value Select (Forms, Filters & Tables)
 - Discover and prefer the existing accessible design-system Select via a live caller; pass app surface, text and focus tokens into its portal. Keep menus for commands.
 - If absent or unsuitable (e.g. mobile picker), use a labeled native `<select>` fallback (no blanket ban, new dependency, or custom listbox) and verify closed and open on target OS.
-- Preserve names, values, handlers, validation, disabled and form-reset behavior.
+- Preserve names, values, handlers, validation, disabled, and form-reset behavior.
 
 ### B. Pagination, Sorting & Stale-While-Revalidate Contract
-- **No silent truncation or mini-table chrome:** Wire pagination (`total > pageSize` or `> 10` rows; never silent `page_size: 100`) and hide the footer when `<= 10` rows fit one page (1-line count).
-- **Shared `<TablePagination />`:** Share one footer across routes (`Showing 1-20 of 60`, `10/20/50`, Prev/Next, `?page=&pageSize=`, `page=1` on filter/search). Align heights, baselines, disabled states and wrapping; label Rows per page with widest value, 8px gap and chevron slot.
+- **No silent truncation or mini-table chrome:** Wire pagination (`total > pageSize` or `> 10` rows; never silent `page_size: 100`) and auto-hide the footer when `<= 10` rows fit one page (1-line count only).
+- **Shared `<TablePagination />`:** Share one footer across routes (`Showing 1-20 of 60`, `10/20/50`, Prev/Next, `?page=&pageSize=`, `page=1` on filter/search). Align heights, baselines, disabled states, and wrapping; label Rows per page with widest value, 8px gap, and chevron slot.
 - **Rows picker:** Use the project Select for Rows when suitable, with the native fallback above; keep numeric page sizes if it emits strings. Widening a trigger only fixes spacing, not dark-OS popup contrast in a light app.
-- **SWR, sort, tabs & nulls:** `placeholderData: keepPreviousData` + inline `updating`; `aria-sort` headers + `200-300ms` debounced search; counts on all filter tabs or none (never binary toggles); `text-muted` nulls (never `text-cool-ink`).
+- **SWR, sort, tabs & nulls:** `placeholderData: keepPreviousData` + inline `updating`; `aria-sort` headers + `200-300ms` debounced search; counts on all collection filter tabs or none (never on binary mode toggles); render missing values (`"-"`) in `text-muted` (never link/accent colors).
 
 ### C. Accessible Confirmations, Reversible Undo Toasts, Prefetch & Command Menu
 - **Toast & Reversible Undo:** Provide a non-blocking `ToastProvider` (bottom-right, interruptible, `role="status"`). Keep accessible `ConfirmDialog` + server-confirmed feedback for payments, approvals, irreversible destruction, or ops without backend undo (never strip required confirmation or fake optimistic success). Use optimistic `onMutate` rollback + `5-6s` Undo toast ONLY when genuinely reversible and backend-supported.
-- **Command Menu (`Cmd+K` / `Ctrl+K`) & `?` Shortcuts Help:** For `Operate` apps with `>= 4` routes, add a `0ms`-open Command Menu for instant route jump, scope switch, and primary actions, paired with subtle keycap hints.
-- **Prefetch on hover/focus intent:** Prefetch route data or inspector details on pointer-enter / focus (`queryClient.prefetchQuery`) so clicks feel instantaneous (`< 400ms` Doherty threshold).
-- **BlurHash / LQIP & Predictive Back:** Give image-bearing cards explicit `aspect-ratio` + BlurHash/LQIP placeholder (`outline: 1px solid var(--image-outline); outline-offset: -1px;`); preserve filter/tab/page/drawer state in URL search params so browser back/forward restores exact context.
-- **Amazon Safe Triangle:** For hover-opened nested submenus, implement a triangular mouse-corridor guard (or click-to-open) so diagonal cursor paths never collapse the menu.
+- **Command Menu (`Cmd+K` / `Ctrl+K`) & `?` Shortcuts Help:** For `Operate` apps with `>= 4` routes, add a `0ms`-open Command Menu for instant route jump, scope switch, and primary actions.
+- **Prefetch on hover/focus intent:** Prefetch route data or inspector details on pointer-enter/focus (`queryClient.prefetchQuery`) to stay under the `< 400ms` Doherty threshold.
+- **BlurHash / LQIP & Predictive Back:** Give image cards explicit `aspect-ratio` + BlurHash/LQIP placeholder (`outline: 1px solid var(--image-outline); outline-offset: -1px;`); sync filter/tab/page/drawer state to URL search params so browser Back/Forward restores exact context.
+- **Amazon Safe Triangle:** For hover-opened nested submenus, guard diagonal cursor paths with a triangular corridor (or use click-to-open).
 
-### D. Senior Frontend State, Async & Logic Floor (Non-Negotiable -- Even With External Design References!)
-- **Async Race-Condition Guard:** Rapid typing, filter clicks, or tab switches must never let an older slow response overwrite a newer result. Pass `AbortController` signals (or keyed TanStack Query / monotonic request-id guards) on every async search/filter/detail fetch.
-- **Form Validation Timing ("Reward Early, Punish Late"):** Never show red validation errors on the user first keystroke. Validate on `blur` or `submit`, then clear errors live on `change` once touched; warn cleanly before discarding dirty unsaved edits on modal close or route leave; preserve all typed input on network failure with an inline retry action.
-- **Three-Way Data States (Never Conflate Them):** Explicitly separate **(1) True Empty** (0 records -> helpful first-action CTA), **(2) Filtered Zero-Match** (`"No matches for '...'"` + 1-click `"Clear filters"` button), and **(3) Fetch Error** (inline retry banner that preserves previously loaded rows when available).
-- **Accessible Focus Trap & Trigger Restoration:** Every modal, drawer, and command menu must move focus cleanly on open, trap `Tab`/`Shift+Tab`, close on `Escape`, restore focus to the exact trigger button on close, and prevent background scroll jump (`scrollbar-gutter: stable`).
-- **Per-Row Mutation Isolation & URL Truth:** Lock/spin ONLY the specific mutated row (`pendingRowIds.has(row.id)`) rather than freezing the entire table; keep shareable filter/tab/sort/page state in URL search params so refresh and browser Back/Forward always restore exact state.
-- **Render Performance & Stable Keys:** Use stable domain IDs as list keys (never array index on sortable/filterable rows), memoize derived sort/filter transforms (`useMemo`), virtualize unbounded non-paginated feeds (`>200` visible rows), and lazy-load heavy below-the-fold charts or code editors.
+### D. Senior Frontend State, Async & Logic Floor
+- **Async Race-Condition Guard:** Pass `AbortController` signals (or keyed TanStack Query / monotonic request-id guards) on every async search, filter, or detail fetch so older slow responses never overwrite newer results.
+- **Form Validation Timing ("Reward Early, Punish Late"):** Validate on `blur` or `submit`, then clear errors live on `change` once touched; warn before discarding dirty edits on modal close or route leave; preserve all typed input on network failure with an inline retry action.
+- **Three-Way Data States:** Separate **(1) True Empty** (0 records -> first-action CTA), **(2) Filtered Zero-Match** (`"No matches for '...'"` + 1-click `"Clear filters"`), and **(3) Fetch Error** (inline retry banner preserving previously loaded rows when available).
+- **Accessible Focus Trap & Trigger Restoration:** Move focus cleanly on modal/drawer/palette open, trap `Tab`/`Shift+Tab`, close on `Escape`, restore focus to the exact trigger on close, and set `scrollbar-gutter: stable`.
+- **Per-Row Mutation Isolation & Render Stability:** Lock/spin only the mutated row (`pendingRowIds.has(row.id)`); use stable domain IDs as list keys; memoize derived sort/filter transforms; virtualize unbounded non-paginated feeds (`> 200` rows); lazy-load heavy below-the-fold charts or code editors.
 
 ---
 
-## 3. Surfaces, Optical Geometry, OKLCH Parity & Invisible Web Ergonomics
+## 3. Surfaces, Dark-Mode Legibility, Optical Geometry & Framework Pitfalls
 
-- **Concentric radii & progressive squircles:** `R_inner = max(4px, R_outer - padding - borderWidth)`. Enhance flagship cards/buttons progressively with `corner-shape: squircle`.
+- **Concentric radii & progressive squircles:** `R_inner = max(4px, R_outer - padding - borderWidth)`. Enhance flagship surfaces progressively with `corner-shape: squircle`.
 - **3-Layer OKLCH micro-shadow ring (light) & hairline ring (dark):** Keep `border: 1px solid transparent` so `forced-colors` stays visible:
   ```css
   :root {
@@ -151,10 +149,13 @@ Prefer a clear endpoint over decorative motion. Reserve exaggeration, anticipati
   }
   .dark { --shadow-surface: 0 0 0 1px oklch(1 0 0 / 0.08); }
   ```
-- **OKLCH Dark Parity & Inverted Stages:** Canvas `L 12-18%`, text `L 92-96%`, elevation `+3-4% L`, shadows OFF on dark, accent chroma `-0.02..-0.04` / lightness `+5-10%`, WCAG `>= 4.5:1` text & `>= 3:1` controls in both themes, `color-scheme: light | dark`. Inside inverted dark hero/stage cards (`--stage`/`--hero`), scope explicit `on-stage` text, button, and badge colors (`>= 4.5:1` / `>= 3:1`) -- never inherit dark-on-dark ink or light-mode pastels.
-- **Optical alignment & Anti-Slop Icons:** Subtract 50-80% of decorative icons (`0` repeated table row icons, `0` tinted icon tiles, `0` AI cliche icons). Match stroke to font (`400 -> 1.5px`, `500-600 -> 2px`), keep 1 library, give text+icon buttons `-2px` padding on the icon side (`ps-3.5 pe-3`), nudge play triangles `translateX(1-2px)`.
-- **Hit-Slop (Buttons, Clear Icons & Nav Links):** Guarantee effective hit-box `>= 24px` desktop and `>= 40-44px` mobile via padding (`min-h-7 px-2` / `min-h-10`) or `::after` hit-slop (`44x44px`, or `34x44px` on tight row icons) on `<button>`, header/nav anchor links, and clear buttons (never `<input>`). Never clip topbar buttons with ellipsis; set `pointer-events: none` + `aria-hidden="true"` on decorative overlays.
-- **Zero-CLS Buttons & Tabs:** Stack button labels (`Save` / `Saving...`) in `display: inline-grid; > * { grid-area: 1/1; }` with `invisible` inactive states; reserve bold tab width with hidden `::after { content: attr(data-text); font-weight: 600; height: 0; visibility: hidden; }`; set `scrollbar-gutter: stable` where view heights vary.
-- **Typography, Forms & Tailwind v4 Hygiene:** `text-wrap: balance` (headings) & `pretty` (body); `tabular-nums`; `max-width: 65-75ch` prose; `Intl.*` formatting; double-submit lock + idempotency key; never clear inputs on error; `autocomplete="one-time-code"` on OTP; `spellCheck={false}` on emails/IDs; never block `onPaste`; `touch-action: manipulation`; `16px` mobile inputs (`text-base sm:text-sm`); CSS safe-area-inset padding (`padding-bottom: env(safe-area-inset-bottom)`) + `scroll-padding-block-start`; Tailwind v4 resets strictly inside `@layer base`; `overflow-x: clip` (never `100vw`); `100dvh`/`100svh` (never `100vh`); `min-w-0` + `minmax(0, 1fr)` + `shrink-0`; bounded scrollable modals (`max-w-[calc(100vw-2rem)] max-h-[85dvh] flex flex-col`, `min-h-0 flex-1 overflow-y-auto overscroll-contain`).
+- **OKLCH Dark Parity & Inverted Stages:** Follow the Dark-Mode Optical Weight Law in [creative synthesis](./creative-synthesis.md) (canvas lightness 12-18%, primary text 92-96%, elevation +3-4% lightness, shadows off on dark, `color-scheme: light | dark`, dark subtitles >= 14px, labels >= 13px, muted text >= 4.5:1 AA, and high-contrast inverted active pills). Scope explicit `--on-panel` text, button, and badge tokens inside inverted stages.
+- **Optical alignment & Anti-Slop Icons:** Subtract 50-80% of decorative icons (zero repeated table row icons, zero tinted icon tiles, zero AI cliche icons). Match stroke weight to font weight (1.5px for regular, 2px for medium/semibold), keep one icon library, trim 2px padding on the icon side of text+icon buttons, and nudge play triangles 1-2px right.
+- **Hit-Slop (Buttons, Switches, Checkboxes, Clear Icons & Nav Links):** Guarantee effective hit targets >= 24px desktop and >= 40-44px mobile across buttons, links, tabs, `[role="switch"]`, checkboxes, radios, and `summary` via padding or `::after` hit-slop (44x44px, or 34x44px on tight row icons; never on text inputs). Keep topbar buttons unclipped and mark decorative overlays `pointer-events: none` + `aria-hidden="true"`.
+- **Zero-CLS Buttons & Tabs:** Stack button labels (`Save` / `Saving...`) in `inline-grid` with `grid-area: 1/1` and `invisible` inactive states; reserve bold tab width with a hidden bold pseudo-element; set `scrollbar-gutter: stable` where heights vary.
+- **Typography, Forms & Framework Translation Pitfalls:**
+  - Apply `text-wrap: balance` on headings, `text-wrap: pretty` on body copy, `tabular-nums` on figures, `65-75ch` prose measure, `Intl` formatting, double-submit guards with idempotency keys, preserved input on error, `autocomplete="one-time-code"` on OTP, `spellCheck={false}` on emails/IDs, unbroken paste, `touch-action: manipulation`, 16px mobile inputs, and safe-area bottom inset padding.
+  - **Tailwind v4 centering trap:** Tailwind v4 compiles translate utilities to the standalone CSS `translate` property. Combining them with `transform: translate(-50%, -50%)` in custom CSS or `@starting-style` double-shifts modals and command palettes off-center. Use flex/grid centering (`fixed inset-0 grid place-items-center p-4`) or a single transform mechanism, never both.
+  - **Tailwind v4 reset & CSS variable hygiene:** Keep resets inside `@layer base`; declare every referenced CSS custom property in theme tokens; prefer `overflow-x: clip` over `100vw` and `100dvh`/`100svh` over `100vh`; pair flex/grid children with `min-w-0` and `shrink-0`; bound modals to `85dvh` with an internal `overflow-y-auto overscroll-contain` body; reserve right padding on mobile native `<select>` so the chevron never collides with text.
 
 *License & third-party MIT notices: see [`../LICENSE`](../LICENSE) and [`../NOTICE.md`](../NOTICE.md).*

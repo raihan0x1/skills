@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zero-dep single-source-of-truth browser DOM audit probe for `recast` v6.
+// Zero-dep single-source-of-truth browser DOM audit probe for `recast`.
 // Pure JS (no child_process, no network, no env reads).
 //
 // Usage:
@@ -9,6 +9,7 @@
 export function runDomAuditInBrowser() {
   const issues = [];
   const vw = window.innerWidth;
+  const vh = window.innerHeight || 900;
 
   let colorCtx = null;
   function parseRgba(str) {
@@ -40,6 +41,16 @@ export function runDomAuditInBrowser() {
     return null;
   }
 
+  function compositeOver(fg, bg, extraOpacity = 1) {
+    const a = Math.max(0, Math.min(1, (fg.a ?? 1) * extraOpacity));
+    return {
+      r: fg.r * a + bg.r * (1 - a),
+      g: fg.g * a + bg.g * (1 - a),
+      b: fg.b * a + bg.b * (1 - a),
+      a: 1,
+    };
+  }
+
   function relLuminance({ r, g, b }) {
     const ch = [r, g, b].map((v) => {
       const s = v / 255;
@@ -54,14 +65,55 @@ export function runDomAuditInBrowser() {
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
-  function effectiveBg(el) {
+  function effectiveOpacity(el) {
+    let op = 1;
     let cur = el;
     while (cur && cur.nodeType === 1) {
-      const parsed = parseRgba(getComputedStyle(cur).backgroundColor);
-      if (parsed && parsed.a >= 0.75) return parsed;
+      const v = parseFloat(getComputedStyle(cur).opacity);
+      if (!Number.isNaN(v)) op *= v;
       cur = cur.parentElement;
     }
-    return null;
+    return op;
+  }
+
+  function effectiveBgInfo(el) {
+    const translucent = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const cs = getComputedStyle(cur);
+      const parsed = parseRgba(cs.backgroundColor);
+      if (parsed && parsed.a >= 0.99) {
+        let out = parsed;
+        for (let i = translucent.length - 1; i >= 0; i--) {
+          out = compositeOver(translucent[i], out);
+        }
+        return { color: out, hasBgImage: false };
+      }
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+        return { color: null, hasBgImage: true };
+      }
+      if (parsed && parsed.a > 0) translucent.push(parsed);
+      cur = cur.parentElement;
+    }
+    if (translucent.length) {
+      const top = translucent.find((c) => c.a >= 0.75);
+      if (top) return { color: top, hasBgImage: false };
+    }
+    return { color: null, hasBgImage: false };
+  }
+
+  function effectiveBg(el) {
+    return effectiveBgInfo(el).color;
+  }
+
+  function hasDirectText(el) {
+    if (el.childNodes && typeof el.childNodes.length === 'number') {
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3 && /\S/.test(n.nodeValue || '')) return true;
+      }
+      return false;
+    }
+    return Boolean((el.innerText || '').trim());
   }
 
   // 1. Horizontal overflow
@@ -197,22 +249,40 @@ export function runDomAuditInBrowser() {
     }
   }
 
-  // 3. Hit-area geometry (accounts for ::after hit-slop pseudo-elements; names offending targets)
+  // 3. Hit-area geometry (buttons, links, tabs, switches, checkboxes, radios, summary; respects ::after/::before hit-slop & wrapping <label>)
   const minTarget = vw <= 480 ? 40 : 24;
   const smallSamples = [];
   let smallTargets = 0;
-  for (const el of new Set([...document.querySelectorAll('button, a[href], [role="tab"]'), ...sizes])) {
+  const hitSelector = 'button, a[href], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], summary, input[type="checkbox"], input[type="radio"]';
+  for (const el of new Set([...document.querySelectorAll(hitSelector), ...sizes])) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.getAttribute('aria-hidden') === 'true') continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     const after = getComputedStyle(el, '::after');
-    const aw = parseFloat(after.width) || 0;
-    const ah = parseFloat(after.height) || 0;
-    const effW = Math.round(Math.max(r.width, aw));
-    const effH = Math.round(Math.max(r.height, ah));
+    const aw = parseFloat(after?.width) || 0;
+    const ah = parseFloat(after?.height) || 0;
+    const before = getComputedStyle(el, '::before');
+    const useBefore = before && before !== cs && before.content && before.content !== 'none';
+    const bw = useBefore ? (parseFloat(before.width) || 0) : 0;
+    const bh = useBefore ? (parseFloat(before.height) || 0) : 0;
+    let lw = 0;
+    let lh = 0;
+    if (el.tagName === 'INPUT') {
+      const lbl = el.closest?.('label') || el.labels?.[0];
+      if (lbl) {
+        const lr = lbl.getBoundingClientRect();
+        lw = lr.width;
+        lh = lr.height;
+      }
+    }
+    const effW = Math.round(Math.max(r.width, aw, bw, lw));
+    const effH = Math.round(Math.max(r.height, ah, bh, lh));
     if (effW < minTarget || effH < minTarget) {
       smallTargets++;
       if (smallSamples.length < 6) {
-        const label = (el.innerText || el.getAttribute('aria-label') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 28);
+        const label = (el.innerText || el.getAttribute('aria-label') || el.getAttribute('role') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 28);
         smallSamples.push(el.tagName.toLowerCase() + ' "' + label + '" ' + effW + 'x' + effH);
       }
     }
@@ -221,19 +291,21 @@ export function runDomAuditInBrowser() {
     issues.push({ id: 'undersized-hit-targets', detail: smallTargets + ' targets <' + minTarget + 'px: ' + smallSamples.join(', ') });
   }
 
-  // 4. Low-contrast interactive controls (catches dark-on-dark buttons inside inverted hero cards)
+  // 4. Low-contrast interactive controls (catches dark-on-dark buttons & dimmed segmented tabs)
   const lowContrast = [];
-  for (const el of document.querySelectorAll('button:not(:disabled), a[href]')) {
+  for (const el of document.querySelectorAll('button:not(:disabled), a[href], [role="tab"]:not([aria-disabled="true"])')) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     const txt = (el.innerText || '').trim();
     if (!txt) continue;
     const cs = getComputedStyle(el);
-    if (parseFloat(cs.opacity) < 0.5) continue;
+    if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+    const effOp = effectiveOpacity(el);
+    if (effOp < 0.05) continue;
     const fg = parseRgba(cs.color);
-    const bg = effectiveBg(el);
-    if (!fg || !bg) continue;
-    const ratio = contrastRatio(fg, bg);
+    const bgInfo = effectiveBgInfo(el);
+    if (!fg || !bgInfo.color || bgInfo.hasBgImage) continue;
+    const ratio = contrastRatio(compositeOver(fg, bgInfo.color, effOp), bgInfo.color);
     if (ratio < 3.0) {
       lowContrast.push('"' + txt.replace(/\s+/g, ' ').slice(0, 24) + '" (' + ratio.toFixed(2) + ':1)');
     }
@@ -242,7 +314,56 @@ export function runDomAuditInBrowser() {
     issues.push({ id: 'low-contrast-control', detail: lowContrast.length + ' controls <3.0:1 contrast: ' + lowContrast.slice(0, 5).join(', ') });
   }
 
-  // 5. Truncated topbar/header controls (catches ellipsis-clipped "Jump to tool..." buttons)
+  // 5. Low-contrast readable text (WCAG 2.1 AA: 4.5:1 normal, 3.0:1 large; catches washed-out dark-mode subtitles & labels)
+  const lowTextSamples = [];
+  let lowTextCount = 0;
+  let darkAntialiasedThin = false;
+  const textSelector = 'p, li, small, label, td, th, figcaption, dd, dt, h1, h2, h3, h4, h5, h6, [role="tab"], [data-muted], span';
+  for (const el of document.querySelectorAll(textSelector)) {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    if (!hasDirectText(el)) continue;
+    const txt = (el.innerText || '').trim();
+    if (!txt) continue;
+    if (el.getAttribute('aria-hidden') === 'true' || el.getAttribute('aria-disabled') === 'true') continue;
+    if (el.closest?.('[aria-hidden="true"], [hidden], [inert], :disabled, [aria-disabled="true"], .sr-only')) continue;
+    if (el.getAttribute('role') !== 'tab' && el.parentElement?.closest?.('button, a[href]')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+    const effOp = effectiveOpacity(el);
+    if (effOp <= 0.02) continue;
+    const fg = parseRgba(cs.color);
+    const bgInfo = effectiveBgInfo(el);
+    if (!fg || !bgInfo.color || bgInfo.hasBgImage) continue;
+    const fontSize = parseFloat(cs.fontSize) || 16;
+    const fontWeight = parseInt(cs.fontWeight, 10) || 400;
+    const isLarge = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+    const minRatio = isLarge ? 3.0 : 4.5;
+    const ratio = contrastRatio(compositeOver(fg, bgInfo.color, effOp), bgInfo.color);
+    if (ratio < minRatio) {
+      lowTextCount++;
+      if (lowTextSamples.length < 5) {
+        lowTextSamples.push('"' + txt.replace(/\s+/g, ' ').slice(0, 26) + '" (' + ratio.toFixed(2) + ':1 < ' + minRatio.toFixed(1) + ':1)');
+      }
+    } else if (
+      !darkAntialiasedThin &&
+      ratio < 6.0 &&
+      relLuminance(bgInfo.color) < 0.12 &&
+      fontSize <= 14 &&
+      fontWeight <= 400 &&
+      cs.webkitFontSmoothing === 'antialiased'
+    ) {
+      darkAntialiasedThin = true;
+    }
+  }
+  if (lowTextCount > 0) {
+    issues.push({ id: 'low-contrast-text', detail: lowTextCount + ' text node(s) below WCAG AA: ' + lowTextSamples.join(', ') });
+  }
+  if (darkAntialiasedThin) {
+    reviews.push('Dark-mode small text (<=14px, weight <=400) uses -webkit-font-smoothing: antialiased at moderate contrast; verify stroke legibility visually.');
+  }
+
+  // 6. Truncated topbar/header controls (catches ellipsis-clipped "Jump to tool..." buttons)
   const truncatedNav = [];
   for (const el of document.querySelectorAll('header button, header a, nav button, nav a')) {
     const r = el.getBoundingClientRect();
@@ -259,7 +380,7 @@ export function runDomAuditInBrowser() {
     issues.push({ id: 'truncated-topbar-control', detail: 'clipped header label(s): ' + truncatedNav.slice(0, 4).join(', ') });
   }
 
-  // 6. Slow/ugly native title= tooltips on interactive buttons
+  // 7. Slow/ugly native title= tooltips on interactive buttons
   const nativeTitleBtns = [...document.querySelectorAll('button[title], a[title]')].filter(
     (el) => !el.getAttribute('aria-describedby') && !el.hasAttribute('data-tooltip')
   ).length;
@@ -267,7 +388,7 @@ export function runDomAuditInBrowser() {
     issues.push({ id: 'native-title-tooltips', detail: nativeTitleBtns + ' buttons use native title= instead of instant Tooltip' });
   }
 
-  // 7. Inconsistent tablist count badges
+  // 8. Inconsistent tablist count badges
   for (const tl of document.querySelectorAll('[role="tablist"]')) {
     const tabs = [...tl.querySelectorAll('[role="tab"]')];
     if (tabs.length < 3) continue;
@@ -277,9 +398,74 @@ export function runDomAuditInBrowser() {
     }
   }
 
-  // 8. Broken images
+  // 9. Broken images
   const brokenImgs = [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0).length;
   if (brokenImgs > 0) issues.push({ id: 'broken-images', detail: brokenImgs + ' images have naturalWidth === 0' });
+
+  // 10. Unloaded / errored @font-face webfonts (catches silent system-font/Menlo fallback in offline mockups & builds)
+  if (typeof document.fonts !== 'undefined' && document.fonts && typeof document.fonts[Symbol.iterator] === 'function') {
+    const byFamily = new Map();
+    for (const face of document.fonts) {
+      const displayName = String(face.family || '').replace(/^['"]|['"]$/g, '').trim();
+      const key = displayName.toLowerCase();
+      if (!key) continue;
+      if (!byFamily.has(key)) byFamily.set(key, { displayName, loaded: 0, error: 0, total: 0 });
+      const entry = byFamily.get(key);
+      entry.total++;
+      if (face.status === 'loaded') entry.loaded++;
+      else if (face.status === 'error') entry.error++;
+    }
+    if (byFamily.size > 0) {
+      const activeFamilies = new Set();
+      const probeEls = document.body
+        ? [document.body, ...document.querySelectorAll('h1, h2, h3, p, button, code')]
+        : [...document.querySelectorAll('h1, h2, h3, p, button, code')];
+      const genericFonts = new Set(['sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', '-apple-system', 'blinkmacsystemfont']);
+      for (const el of probeEls.slice(0, 40)) {
+        const fam = getComputedStyle(el)?.fontFamily || '';
+        for (const token of fam.split(',').slice(0, 2)) {
+          const clean = token.replace(/^['"]|['"]$/g, '').trim().toLowerCase();
+          if (clean && !genericFonts.has(clean)) activeFamilies.add(clean);
+        }
+      }
+      const badFonts = [];
+      for (const [key, info] of byFamily.entries()) {
+        if (info.error > 0 || (activeFamilies.has(key) && info.loaded === 0)) {
+          badFonts.push(info.displayName + (info.error > 0 ? ' (error)' : ' (unloaded)'));
+        }
+      }
+      if (badFonts.length > 0) {
+        issues.push({ id: 'unloaded-webfonts', detail: 'declared webfont(s) not loaded: ' + badFonts.slice(0, 5).join(', ') });
+      }
+    }
+  }
+
+  // 11. In-viewport content stuck at opacity:0 (catches broken scroll-reveal / IntersectionObserver scripts)
+  const stuckNodes = [];
+  const stuckSamples = [];
+  const revealSelector = 'section, article, main > div, h1, h2, h3, [data-reveal], [class*="reveal"]';
+  for (const el of document.querySelectorAll(revealSelector)) {
+    if (stuckNodes.some((ancestor) => ancestor.contains?.(el))) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 40 || r.height < 24) continue;
+    const inView = r.bottom > 40 && r.top < vh - 40 && r.right > 0 && r.left < vw;
+    if (!inView) continue;
+    if (el.closest?.('[hidden], [aria-hidden="true"], [inert], dialog:not([open]), [popover]:not(:popover-open), [role="tooltip"], [role="dialog"][aria-hidden="true"], .sr-only')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const ownOp = parseFloat(cs.opacity);
+    if (Number.isNaN(ownOp) || ownOp > 0.02) continue;
+    const hasMedia = Boolean(el.querySelector?.('img, svg, canvas, video'));
+    const txt = (el.innerText || '').trim();
+    if (!txt && !hasMedia) continue;
+    stuckNodes.push(el);
+    if (stuckSamples.length < 4) {
+      stuckSamples.push(el.tagName.toLowerCase() + ' "' + (txt || 'media').replace(/\s+/g, ' ').slice(0, 24) + '"');
+    }
+  }
+  if (stuckNodes.length > 0) {
+    issues.push({ id: 'stuck-hidden-reveal', detail: stuckNodes.length + ' in-viewport element(s) stuck at opacity:0: ' + stuckSamples.join(', ') });
+  }
 
   return { path: location.pathname, vw, pass: issues.length === 0, issues, reviews };
 }
@@ -289,8 +475,8 @@ export const DOM_AUDIT_IIFE = `(${runDomAuditInBrowser.toString()})()`;
 function runSelfTest() {
   // Minimal synthetic DOM harness proving real past visual defects fail loud
   function makeEl({
-    tag = 'BUTTON', text = '', rect = { left: 0, width: 80, height: 32 },
-    style = { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(15, 23, 42)', opacity: '1', overflow: 'visible' },
+    tag = 'BUTTON', text = '', rect = { left: 0, top: 100, right: 80, bottom: 132, width: 80, height: 32 },
+    style = { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(15, 23, 42)', opacity: '1', overflow: 'visible', fontSize: '14px', fontWeight: '400', fontFamily: 'Manrope, sans-serif' },
     afterStyle = { width: '0px', height: '0px' }, attrs = {}, parent = null,
     scrollWidth = 80, clientWidth = 80, children = {},
   } = {}) {
@@ -307,26 +493,41 @@ function runSelfTest() {
       getAttribute: (k) => (k in attrs ? attrs[k] : null),
       hasAttribute: (k) => k in attrs,
       closest: () => null,
+      contains: () => false,
       querySelector: (sel) => (children[sel] || [])[0] || null,
       querySelectorAll: (sel) => children[sel] || [],
     };
   }
 
-  const darkHero = makeEl({ tag: 'DIV', style: { backgroundColor: 'rgb(15, 23, 42)', color: 'rgb(248, 250, 252)', opacity: '1' } });
+  const darkHero = makeEl({ tag: 'DIV', style: { backgroundColor: 'rgb(15, 23, 42)', color: 'rgb(248, 250, 252)', opacity: '1', fontSize: '14px', fontWeight: '400', fontFamily: 'Manrope, sans-serif' } });
   const badContrastBtn = makeEl({
     tag: 'BUTTON', text: 'Expand JSON', parent: darkHero,
-    style: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(51, 65, 85)', opacity: '1', overflow: 'visible' },
+    style: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(51, 65, 85)', opacity: '1', overflow: 'visible', fontSize: '14px', fontWeight: '500', fontFamily: 'Manrope, sans-serif' },
+  });
+  const lowContrastSubtitle = makeEl({
+    tag: 'P', text: 'Executed trades and PnL', parent: darkHero,
+    style: { backgroundColor: 'rgba(0, 0, 0, 0)', color: 'rgb(96, 108, 128)', opacity: '1', overflow: 'visible', fontSize: '13px', fontWeight: '400', fontFamily: 'Urbanist, sans-serif' },
   });
   const tinyLink = makeEl({
-    tag: 'A', text: 'Logs', rect: { left: 1200, width: 37, height: 16 },
-    style: { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(15, 23, 42)', opacity: '1', overflow: 'visible' },
+    tag: 'A', text: 'Logs', rect: { left: 1200, top: 10, right: 1237, bottom: 26, width: 37, height: 16 },
+    style: { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(15, 23, 42)', opacity: '1', overflow: 'visible', fontSize: '14px', fontWeight: '400', fontFamily: 'Manrope, sans-serif' },
+  });
+  const tinySwitch = makeEl({
+    tag: 'BUTTON', text: '', attrs: { role: 'switch', 'aria-label': 'Auto refresh' },
+    rect: { left: 20, top: 80, right: 42, bottom: 100, width: 22, height: 20 },
+    style: { backgroundColor: 'rgb(15, 23, 42)', color: 'rgb(248, 250, 252)', opacity: '1', overflow: 'visible' },
+  });
+  const stuckReveal = makeEl({
+    tag: 'SECTION', text: 'Flagship case studies',
+    rect: { left: 0, top: 200, right: 600, bottom: 500, width: 600, height: 300 },
+    style: { backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(15, 23, 42)', opacity: '0', display: 'block', visibility: 'visible' },
   });
   const clippedSpan = makeEl({
     tag: 'SPAN', text: 'Jump to tool...', scrollWidth: 112, clientWidth: 74,
-    style: { backgroundColor: 'rgba(0,0,0,0)', color: 'rgb(15,23,42)', opacity: '1', overflow: 'hidden' },
+    style: { backgroundColor: 'rgba(0,0,0,0)', color: 'rgb(15,23,42)', opacity: '1', overflow: 'hidden', fontSize: '14px', fontWeight: '400' },
   });
   const topBtn = makeEl({
-    tag: 'BUTTON', text: 'Jump to tool...', rect: { left: 800, width: 96, height: 32 },
+    tag: 'BUTTON', text: 'Jump to tool...', rect: { left: 800, top: 10, right: 896, bottom: 42, width: 96, height: 32 },
     children: { span: [clippedSpan] },
   });
   const pagEl = makeEl({ tag: 'NAV', text: 'Showing 1-2 of 2 Rows 10 1 / 1' });
@@ -339,31 +540,46 @@ function runSelfTest() {
   const prevLoc = globalThis.location;
   const prevGCS = globalThis.getComputedStyle;
   try {
-    globalThis.window = { innerWidth: 1440 };
+    globalThis.window = { innerWidth: 1440, innerHeight: 900 };
     globalThis.location = { pathname: '/ui/runtime' };
     globalThis.getComputedStyle = (el, pseudo) => (pseudo === '::after' ? el._afterStyle : el._style);
     globalThis.document = {
       documentElement: { scrollWidth: 1440 },
+      body: darkHero,
+      fonts: [{ family: '"Urbanist"', status: 'unloaded' }, { family: 'Manrope', status: 'error' }],
       querySelector: (sel) => (sel.includes('pagination') ? pagEl : null),
       querySelectorAll: (sel) => {
         if (sel === 'table') return [miniTable];
-        if (sel === 'button, a[href], [role="tab"]') return [tinyLink, badContrastBtn];
-        if (sel === 'button:not(:disabled), a[href]') return [tinyLink, badContrastBtn];
+        if (sel.includes('[role="switch"]')) return [tinyLink, tinySwitch, badContrastBtn];
+        if (sel.includes('button:not(:disabled)')) return [tinyLink, badContrastBtn];
+        if (sel.startsWith('p, li,')) return [lowContrastSubtitle];
+        if (sel.startsWith('section, article')) return [stuckReveal];
         if (sel === 'header button, header a, nav button, nav a') return [topBtn];
+        if (sel === 'h1, h2, h3, p, button, code') return [lowContrastSubtitle];
         return [];
       },
     };
     const res = runDomAuditInBrowser();
     const ids = new Set(res.issues.map((i) => i.id));
-    for (const expected of ['mini-table-pagination', 'undersized-hit-targets', 'low-contrast-control', 'truncated-topbar-control']) {
+    for (const expected of [
+      'mini-table-pagination',
+      'undersized-hit-targets',
+      'low-contrast-control',
+      'low-contrast-text',
+      'truncated-topbar-control',
+      'unloaded-webfonts',
+      'stuck-hidden-reveal',
+    ]) {
       if (!ids.has(expected)) throw new Error(`Self-test failed: missed ${expected} (got ${[...ids].join(', ')})`);
     }
     const hitDetail = res.issues.find((i) => i.id === 'undersized-hit-targets').detail;
-    if (!hitDetail.includes('Logs')) throw new Error(`Self-test failed: undersized-hit-targets omitted offending label (${hitDetail})`);
+    if (!hitDetail.includes('Logs') || !hitDetail.includes('Auto refresh')) {
+      throw new Error(`Self-test failed: undersized-hit-targets omitted offending labels (${hitDetail})`);
+    }
     if (!DOM_AUDIT_IIFE.startsWith('(') || !DOM_AUDIT_IIFE.endsWith(')()')) {
       throw new Error('Self-test failed: DOM_AUDIT_IIFE wrapper invalid');
     }
-    console.log('dom-audit.mjs self-test PASSED (caught mini-table-pagination, undersized-hit-targets w/ label, low-contrast-control on dark hero, truncated-topbar-control)');
+    console.log('dom-audit.mjs self-test PASSED (caught pagination, hit-targets+switch, control & AA text contrast, topbar clipping, unloaded webfonts, stuck reveal)');
   } finally {
     globalThis.window = prevWindow;
     globalThis.document = prevDoc;

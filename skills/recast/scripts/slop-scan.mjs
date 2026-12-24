@@ -81,6 +81,10 @@ const HAS_PAGINATION_RE = /\b(?:setPage|Pagination|TablePagination|nextPage|prev
 const NATIVE_TITLE_BTN_RE = /<(?:button|Button|a)\b[^>]*\btitle\s*=\s*(?:"[^"]+"|\{[^}]+\})/g;
 const CONFIRM_DIALOG_RE = /<(?:ConfirmDialog|AlertDialog)\b/g;
 const ACCENT_DASH_FALLBACK_RE = /(?::|\|\||\?\?)\s*["'](?:\u2014|-)["'][\s\S]{0,1600}text-(?:cool|accent|primary)|text-(?:cool|accent|primary)[^>\n]*>\s*(?:\u2014|-)\s*</g;
+const CSS_VAR_DECL_RE = /(--[a-zA-Z0-9_-]+)['"]?\s*:/g;
+const JS_SET_CSS_VAR_RE = /setProperty\(\s*["'](--[a-zA-Z0-9_-]+)["']/g;
+const CSS_VAR_USE_NO_FALLBACK_RE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*\)/g;
+const FRAMEWORK_CSS_VAR_RE = /^--(?:tw|radix|font|next|shadcn|popover|vaul|cmdk|sonner|recharts|swiper|reach|chakra|mantine|mui|ant|ds|vercel|framer|webkit|moz)-/i;
 
 function walk(dir, root, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -281,6 +285,16 @@ function scanSource(content, rel) {
   for (const m of content.matchAll(/<(?:input|select|textarea)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gi)) wiring.names.push(m[1]);
   for (const m of content.matchAll(/<(?:form|input|select|textarea|button)\b[^>]*\bid\s*=\s*["']([^"']+)["']/gi)) wiring.ids.push(m[1]);
 
+  const declaredVars = new Set();
+  for (const m of content.matchAll(CSS_VAR_DECL_RE)) declaredVars.add(m[1]);
+  for (const m of content.matchAll(JS_SET_CSS_VAR_RE)) declaredVars.add(m[1]);
+  const usedVarsNoFallback = new Set();
+  if (!isNonUiLogic) {
+    for (const m of content.matchAll(CSS_VAR_USE_NO_FALLBACK_RE)) {
+      if (!FRAMEWORK_CSS_VAR_RE.test(m[1])) usedVarsNoFallback.add(m[1]);
+    }
+  }
+
   return {
     hits,
     wave2Tells: [...wave2Tells].sort(),
@@ -296,6 +310,8 @@ function scanSource(content, rel) {
     imports,
     wiring,
     isTokenFile,
+    declaredVars,
+    usedVarsNoFallback,
   };
 }
 
@@ -341,6 +357,8 @@ export function scanDir(targetDir) {
   };
 
   const wiring = { hrefs: new Set(), testids: new Set(), names: new Set(), ids: new Set() };
+  const allDeclaredVars = new Set();
+  const fileVarUses = [];
 
   for (const { full, rel } of files) {
     let content;
@@ -351,6 +369,8 @@ export function scanDir(targetDir) {
       continue;
     }
     const res = scanSource(content, rel);
+    for (const v of res.declaredVars) allDeclaredVars.add(v);
+    if (res.usedVarsNoFallback.size) fileVarUses.push({ rel, vars: res.usedVarsNoFallback });
     if (res.isTokenFile) tokenFiles.push(rel);
     if (res.flags.isRoutePage) routePageCount++;
 
@@ -420,6 +440,26 @@ export function scanDir(targetDir) {
     }
   }
 
+  const undefinedCssVars = new Set();
+  if (allDeclaredVars.size > 0) {
+    const perFileByRel = new Map(perFile.map((entry) => [entry.file, entry]));
+    for (const { rel, vars } of fileVarUses) {
+      const missing = [...vars].filter((v) => !allDeclaredVars.has(v));
+      if (!missing.length) continue;
+      for (const v of missing) undefinedCssVars.add(v);
+      feUxCounts['undefined-css-var'] = (feUxCounts['undefined-css-var'] || 0) + missing.length;
+      const existing = perFileByRel.get(rel);
+      if (existing) {
+        existing.fe_ux['undefined-css-var'] = missing.length;
+        existing.score += missing.length;
+      } else {
+        const added = { file: rel, score: missing.length, slop: {}, craft: {}, fe_ux: { 'undefined-css-var': missing.length }, wave2_tells: [] };
+        perFile.push(added);
+        perFileByRel.set(rel, added);
+      }
+    }
+  }
+
   perFile.sort((a, b) => b.score - a.score);
   wave2PileupFiles.sort((a, b) => b.tell_count - a.tell_count);
 
@@ -481,6 +521,7 @@ export function scanDir(targetDir) {
     slop_counts: counts,
     craft_lint_counts: craftCounts,
     frontend_ux_lint_counts: feUxCounts,
+    undefined_css_vars: [...undefinedCssVars].sort(),
     repo_craft_gaps: repoCraftGaps,
     wave2_pileup_files: wave2PileupFiles,
     top_hotspot_files: perFile.slice(0, 10),
@@ -616,7 +657,14 @@ function selfTest() {
   }
   if (!mismatchCaught) throw new Error('Self-test failed: diffKept failed to block cross-repo snapshot collision');
 
-  console.log(`slop-scan.mjs self-test PASSED (${expectedSlop.length} slop + ${expectedCraft.length} craft + ${expectedFeUx.length} frontend-UX + wave2 pile-up (${r.wave2Tells.length}) + wiring + domain/non-UI false-positive + parallel-snapshot isolation)`);
+  // Regression test: undeclared CSS var detection (ignores declared vars, fallback vars, and framework --tw-* vars)
+  const cssTest = scanSource(':root { --surface: #111; } .a { color: var(--surface); border-color: var(--missing-border); background: var(--opt, #fff); gap: var(--tw-gap); }', 'src/styles/app.css');
+  const undeclared = [...cssTest.usedVarsNoFallback].filter((v) => !cssTest.declaredVars.has(v));
+  if (undeclared.length !== 1 || undeclared[0] !== '--missing-border') {
+    throw new Error(`Self-test failed: expected only --missing-border undeclared, got ${undeclared.join(', ')}`);
+  }
+
+  console.log(`slop-scan.mjs self-test PASSED (${expectedSlop.length} slop + ${expectedCraft.length} craft + ${expectedFeUx.length} frontend-UX + undefined-css-var + wave2 pile-up (${r.wave2Tells.length}) + wiring + domain/non-UI false-positive + parallel-snapshot isolation)`);
 }
 
 function getOptionalPathFlag(args, flag, fallbackPath) {

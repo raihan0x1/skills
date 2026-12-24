@@ -164,9 +164,9 @@ const scenarios = [
     ],
   },
   {
-    name: 'S4: UI/UX redesign or polish (vault-free or local vault) -> recast (auto)',
+    name: 'S4: UI/UX redesign or polish (first-principles or with supplied references) -> recast (auto)',
     patterns: [
-      /`recast` \(UI\/UX redesign or craft polish with or without a vault/,
+      /`recast` \(first-principles UI\/UX redesign or craft polish, standalone or with supplied references/,
       /Design Before Code with an editable HTML preview/,
       /polish plan.*Direct Code/,
       /4-pillar Flows\/A11y\/Responsive\/Perf QA/,

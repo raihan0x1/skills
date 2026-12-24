@@ -115,6 +115,60 @@ try {
       await page.close();
     }
   }
+
+  // Regression tests for Recast v9 DOM audit gates (AA text contrast, switch mobile hit-target, unloaded webfonts, stuck opacity:0 reveal)
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const audit = () => page.evaluate(probe);
+    const has = async (id) => (await audit()).issues.some((issue) => issue.id === id);
+
+    // 1. Low-contrast dark-mode muted subtitle + undersized mobile switch + stuck reveal
+    await page.setContent(`<style>
+      body { margin: 0; background: #0f172a; color: #f8fafc; font: 14px/1.5 system-ui, sans-serif; }
+      #sub { color: #475569; font-size: 13px; }
+      #sw { position: relative; width: 22px; height: 20px; padding: 0; border: 0; background: #334155; color: #f8fafc; }
+      #reveal { opacity: 0; min-height: 120px; padding: 16px; }
+      dialog { opacity: 0; }
+    </style>
+    <main>
+      <h1>Journal</h1>
+      <p id="sub">Executed trades and 30-day PnL strip.</p>
+      <button id="sw" role="switch" aria-checked="false" aria-label="Auto refresh"></button>
+      <section id="reveal"><h2>Portfolio section</h2></section>
+      <dialog><p>Closed dialog must not trigger stuck reveal</p></dialog>
+    </main>`);
+    assert(await has('low-contrast-text'), 'washed-out dark muted subtitle passed');
+    assert(await has('undersized-hit-targets'), 'undersized mobile switch passed');
+    assert(await has('stuck-hidden-reveal'), 'in-viewport opacity:0 section passed');
+
+    // Fix all 3 defects and confirm clean pass (closed <dialog> must NOT false-positive)
+    await page.addStyleTag({ content: `
+      #sub { color: #cbd5e1; }
+      #sw::after { content: ""; position: absolute; inset: -12px; width: 44px; height: 44px; }
+      #reveal { opacity: 1; }
+    ` });
+    const fixed = await audit();
+    assert.deepEqual(fixed.issues, [], `expected 0 issues after fixes, got ${JSON.stringify(fixed.issues)}`);
+
+    // 2. Dark-mode thin antialiased moderate-contrast advisory review
+    await page.addStyleTag({ content: `
+      #sub { color: #7c8aa0; font-size: 13px; font-weight: 400; -webkit-font-smoothing: antialiased; }
+    ` });
+    const thinReview = await audit();
+    assert.equal(thinReview.pass, true);
+    assert(thinReview.reviews.some((m) => /antialiased/i.test(m)), 'expected dark antialiased advisory review');
+
+    // 3. Unloaded / broken @font-face webfont detection
+    await page.setContent(`<style>
+      @font-face { font-family: 'BrokenPreviewFont'; src: url('data:font/woff2;base64,invalid'); }
+      body { margin: 0; background: #0f172a; color: #f8fafc; font-family: 'BrokenPreviewFont', sans-serif; }
+    </style><main><h1>Heading</h1></main>`);
+    await page.evaluate(() => document.fonts.ready);
+    assert(await has('unloaded-webfonts'), 'broken @font-face passed');
+
+    console.log('v9 DOM audit gates (text contrast, switch hit-target, stuck reveal, dark antialiased review, unloaded webfonts) passed');
+    await page.close();
+  }
 } finally {
   await browser.close();
 }
