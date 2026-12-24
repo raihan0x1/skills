@@ -116,6 +116,7 @@ export async function runRecastCoreTests() {
   assert.match(synthDoc, /Originality First \(No Silent Sibling-Repo Borrowing\)/);
   assert.match(synthDoc, /Medium Honesty/);
   assert.match(synthDoc, /Generic AI Template.*Kill List/i);
+  assert.match(synthDoc, /### Vector-Only Hosts[^]*silhouette[^]*one light direction[^]*own shape or group[^]*idle, working, done, asking, and error[^]*Turn motion off[^]*never cover it/);
   assert.match(synthDoc, /Three Legitimate Visual Paths/i);
   assert.match(synthDoc, /color-mix\(in oklab,/);
   assert.match(synthDoc, /Dark-Mode Optical Weight Law/i);
@@ -133,6 +134,7 @@ export async function runRecastCoreTests() {
   assert.match(dbc, /\.woff2/);
   assert.match(dbc, /document\.fonts/);
   assert.match(dbc, /Full `r01` Ready Gate/);
+  assert.match(dbc, /\*\*Validator:\*\*[^]*\*\*Limits:\*\*[^]*\*\*Preview pane:\*\*/);
   assert.match(dbc, /tokens\.css/);
   assert.match(dbc, /shared\.css/);
   assert.match(dbc, /motion\.js/);
@@ -158,6 +160,8 @@ export async function runRecastCoreTests() {
   assert.match(qa, /unloaded-webfonts/);
   assert.match(qa, /stuck-hidden-reveal/);
   assert.match(qa, /svg-system-font-hero/);
+  assert.match(qa, /unloaded-css-image/);
+  assert.match(qa, /data-must-see/);
   assert.match(qa, /privacy-gate\.mjs check-quality/);
   assert.match(qa, /light and dark app themes against both OS appearances, especially a light app on a dark OS/);
   assert.match(qa, /Native OS menus can be absent from DOM and page captures/);
@@ -175,6 +179,32 @@ export async function runRecastCoreTests() {
     const scanOut = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), uiDir, '--json'));
     assert.deepEqual(scanOut.undefined_css_vars, ['--border-subtle']);
     assert.equal(scanOut.frontend_ux_lint_counts['undefined-css-var'], 1);
+
+    // Palette objects written to inline variables: excuse matching keys only, and list what was excused
+    const jsDir = join(work, 'js-ui');
+    mkdirSync(jsDir, { recursive: true });
+    const scanJs = (setter) => {
+      writeFileSync(join(jsDir, 'palette.js'), `const palette = { ink: '#111', 'on-user': '#fff' };\nconst st = document.body.style;\n${setter}\n`);
+      writeFileSync(join(jsDir, 'index.html'), '<style>:root{--gap:8px} p{color:var(--ink);background:var(--on-user);gap:var(--gap);border-color:var(--typo);outline-color:var(--color)}</style><p>Hi</p>');
+      const out = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), jsDir, '--json'));
+      return [out.undefined_css_vars, out.js_palette_css_vars];
+    };
+    for (const setter of [
+      "for (const [k, v] of Object.entries(palette)) st.setProperty('--' + k, v)",
+      'for (const [k, v] of Object.entries(palette)) st.setProperty(`--${k}`, v)',
+      'const inline = Object.fromEntries(Object.entries(palette).map(([k, v]) => [`--${k}`, v]))',
+      "st.cssText = Object.entries(palette).map(([k, v]) => `--${k}:${v}`).join(';')",
+    ]) {
+      assert.deepEqual(scanJs(setter), [['--color', '--typo'], ['--ink', '--on-user']], setter);
+    }
+    for (const setter of [
+      '// nothing writes the palette',
+      "for (const [k, v] of Object.entries(palette)) st.setProperty('--theme-' + k, v)",
+      "for (const k in palette) st.setProperty('color', `var(--${k})`)",
+    ]) {
+      assert.deepEqual(scanJs(setter), [['--color', '--ink', '--on-user', '--typo'], []], setter);
+    }
+    assert.deepEqual(scanJs('st.setProperty(`--typo`, "red")')[0], ['--color', '--ink', '--on-user']);
 
     const goodEvidencePath = join(work, 'good-evidence.json');
     const badEvidencePath = join(work, 'bad-evidence.json');

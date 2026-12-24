@@ -83,7 +83,10 @@ const NATIVE_TITLE_BTN_RE = /<(?:button|Button|a)\b[^>]*\btitle\s*=\s*(?:"[^"]+"
 const CONFIRM_DIALOG_RE = /<(?:ConfirmDialog|AlertDialog)\b/g;
 const ACCENT_DASH_FALLBACK_RE = /(?::|\|\||\?\?)\s*["'](?:\u2014|-)["'][\s\S]{0,1600}text-(?:cool|accent|primary)|text-(?:cool|accent|primary)[^>\n]*>\s*(?:\u2014|-)\s*</g;
 const CSS_VAR_DECL_RE = /(--[a-zA-Z0-9_-]+)['"]?\s*:/g;
-const JS_SET_CSS_VAR_RE = /setProperty\(\s*["'](--[a-zA-Z0-9_-]+)["']/g;
+const JS_SET_CSS_VAR_RE = /setProperty\(\s*["'`](--[a-zA-Z0-9_-]+)["'`]/g;
+// Names built from an object key: setProperty('--' + k), setProperty(`--${k}`), [`--${k}`] and `--${k}: ${v}`. Captures the static prefix.
+const JS_DYNAMIC_CSS_VAR_RE = /(?:setProperty\(|\[)\s*["'](--[a-zA-Z0-9_-]*)["']\s*\+\s*[\w$.]+\s*[,\])]|(?:setProperty\(|\[)\s*`(--[a-zA-Z0-9_-]*)\$\{[^{}]*\}`|(?<![\w-])(--[a-zA-Z0-9_-]*)\$\{[^{}]*\}\s*:/g;
+const OBJECT_KEY_RE = /(?:[{,]|^)\s*["']?([a-zA-Z0-9_-]+)["']?\s*:/gm;
 const CSS_VAR_USE_NO_FALLBACK_RE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*\)/g;
 const FRAMEWORK_CSS_VAR_RE = /^--(?:tw|radix|font|next|shadcn|popover|vaul|cmdk|sonner|recharts|swiper|reach|chakra|mantine|mui|ant|ds|vercel|framer|webkit|moz)-/i;
 
@@ -343,6 +346,13 @@ function scanSource(content, rel) {
   const declaredVars = new Set();
   for (const m of content.matchAll(CSS_VAR_DECL_RE)) declaredVars.add(m[1]);
   for (const m of content.matchAll(JS_SET_CSS_VAR_RE)) declaredVars.add(m[1]);
+  const dynamicVarPrefixes = new Set();
+  for (const m of content.matchAll(JS_DYNAMIC_CSS_VAR_RE)) dynamicVarPrefixes.add(m[1] ?? m[2] ?? m[3]);
+  const objectKeys = new Set();
+  if (!/\.s?css$/.test(rel)) {
+    // CSS declarations look like object keys, so leave style blocks out.
+    for (const m of content.replace(/<style\b[\s\S]*?<\/style>/gi, '').matchAll(OBJECT_KEY_RE)) objectKeys.add(m[1]);
+  }
   const usedVarsNoFallback = new Set();
   if (!isNonUiLogic) {
     for (const m of content.matchAll(CSS_VAR_USE_NO_FALLBACK_RE)) {
@@ -366,6 +376,8 @@ function scanSource(content, rel) {
     wiring,
     isTokenFile,
     declaredVars,
+    dynamicVarPrefixes,
+    objectKeys,
     usedVarsNoFallback,
   };
 }
@@ -413,6 +425,8 @@ export function scanDir(targetDir) {
 
   const wiring = { hrefs: new Set(), testids: new Set(), names: new Set(), ids: new Set() };
   const allDeclaredVars = new Set();
+  const dynamicVarPrefixes = new Set();
+  const objectKeys = new Set();
   const fileVarUses = [];
 
   for (const { full, rel } of files) {
@@ -425,6 +439,8 @@ export function scanDir(targetDir) {
     }
     const res = scanSource(content, rel);
     for (const v of res.declaredVars) allDeclaredVars.add(v);
+    for (const v of res.dynamicVarPrefixes) dynamicVarPrefixes.add(v);
+    for (const v of res.objectKeys) objectKeys.add(v);
     if (res.usedVarsNoFallback.size) fileVarUses.push({ rel, vars: res.usedVarsNoFallback });
     if (res.isTokenFile) tokenFiles.push(rel);
     if (res.flags.isRoutePage) routePageCount++;
@@ -496,10 +512,17 @@ export function scanDir(targetDir) {
   }
 
   const undefinedCssVars = new Set();
+  const jsPaletteCssVars = new Set();
+  const setFromPalette = (v) => [...dynamicVarPrefixes].some((prefix) => v.startsWith(prefix) && objectKeys.has(v.slice(prefix.length)));
   if (allDeclaredVars.size > 0) {
     const perFileByRel = new Map(perFile.map((entry) => [entry.file, entry]));
     for (const { rel, vars } of fileVarUses) {
-      const missing = [...vars].filter((v) => !allDeclaredVars.has(v));
+      const missing = [];
+      for (const v of vars) {
+        if (allDeclaredVars.has(v)) continue;
+        if (setFromPalette(v)) jsPaletteCssVars.add(v);
+        else missing.push(v);
+      }
       if (!missing.length) continue;
       for (const v of missing) undefinedCssVars.add(v);
       feUxCounts['undefined-css-var'] = (feUxCounts['undefined-css-var'] || 0) + missing.length;
@@ -577,6 +600,7 @@ export function scanDir(targetDir) {
     craft_lint_counts: craftCounts,
     frontend_ux_lint_counts: feUxCounts,
     undefined_css_vars: [...undefinedCssVars].sort(),
+    js_palette_css_vars: [...jsPaletteCssVars].sort(),
     repo_craft_gaps: repoCraftGaps,
     wave2_pileup_files: wave2PileupFiles,
     top_hotspot_files: perFile.slice(0, 10),

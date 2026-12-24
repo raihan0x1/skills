@@ -12,14 +12,28 @@ Run this gate **before** adding a single surface, card, or graphic:
 2. **Medium Honesty (Subtract Before You Add):** Fit craft to the actual medium instead of forcing SaaS dashboard widgets onto every surface:
    - **Web App (`Operate`):** task hierarchy, spatial workbenches, real data visualization, fast keyboard/mouse ergonomics.
    - **Editorial, Docs & Profile README (`Read` / static Markdown):** restraint, sharp typographic scale, generous whitespace, real assets, zero redundant tables or cards repeating native host UI (e.g. GitHub Pinned Repos).
-   - **Static Raster Banners & OG Images:** compose HTML with bundled `.woff2` fonts + authentic or generated imagery, render at 2x Retina to WebP/PNG in a headless browser, and visually inspect the output. Reserve inline `<svg>` strictly for geometric icons, path wordmarks, hairlines, and data-driven charts -- never hand-code `<svg>` hero cards with generic OS system fonts.
+   - **Static Raster Banners & OG Images:** compose HTML with bundled `.woff2` fonts + authentic or generated imagery, render at 2x Retina to WebP/PNG in a headless browser, and visually inspect the output. Reserve inline `<svg>` strictly for geometric icons, path wordmarks, hairlines, and data-driven charts -- never hand-code `<svg>` hero cards with generic OS system fonts. Hosts that accept only vector scenes follow [Vector-Only Hosts](#vector-only-hosts).
 3. **5-Second "Generic AI Template" Kill List:** If **any** of these appear in a preview, inline visual, banner, or mockup, strip and rework BEFORE showing the user:
    - Blurry corner radial-gradient orb or neon glow behind a dark rounded box.
    - Floating handle/status pill paired with a tracked ALL-CAPS eyebrow (`CITY, ID . UTC+7`, `PUBLISHED ECOSYSTEM`).
    - Horizontal strip of 4+ tiny bordered tech/feature chip pills.
    - Nested card-in-card status/ecosystem/metrics box with colored dots or a pulsing static dot.
-   - Hand-coded `<svg>` hero illustration, squiggle underline, fake static hub-and-spoke Bezier diagram, or `<svg>` headline using generic system fonts (`-apple-system`, `Segoe UI`, `Helvetica`, `Menlo`).
+   - Hand-coded `<svg>` hero illustration (except on [vector-only hosts](#vector-only-hosts)), squiggle underline, fake static hub-and-spoke Bezier diagram, or `<svg>` headline using generic system fonts (`-apple-system`, `Segoe UI`, `Helvetica`, `Menlo`).
    - Saying the same inventory twice (e.g. inside a hero card AND a table below AND native host cards).
+
+### Vector-Only Hosts
+
+A hand-coded `<svg>` scene is allowed when the host accepts nothing else, such as an app theme limited to pure vector markup. Record the host rule that forces it. The rest of the Kill List still applies, and headlines stay out of the SVG.
+
+**Character illustration**
+- Start with the silhouette. Fill the character with one flat color and check that a viewer can still name it at its real size.
+- Pick one light direction and shade every shape from it.
+- Draw each part that reacts (eyes, mouth, ears, limbs, props) as its own shape or group, so a state can change it without redrawing the body.
+
+**Reactive states**
+- Draw idle, working, done, asking, and error, or the subset the host reports. Each needs its own pose, expression, or prop.
+- Turn motion off and screenshot every state. If two look alike, change the drawing. Motion and color only reinforce a state.
+- Place the reacting part where messages, inputs, and panels never cover it, at the narrowest and widest window. Mark it `data-must-see="<name>"` in the mockup so `dom-audit.mjs` reports it when it is hidden, shifted, or covered. Mark the character, not the whole scene, and drop the attribute at hand-off if the host rejects it.
 
 ---
 
@@ -105,7 +119,7 @@ Apply **only** when the product owns live datasets, real state, or interactive w
 - **Page Choreography:** Use `document.startViewTransition` (feature-detected) for filter morphs and theme switches; keep `100+/day` `Operate` hotkeys and lateral tab switches at `0ms`. Use fail-open CSS scroll-driven animations (`animation-timeline: view()`) or `IntersectionObserver` reveals so in-viewport content never stalls at `opacity: 0`. Drop transforms, parallax, particle loops, and staggers under `prefers-reduced-motion: reduce`.
 - **Mandatory Render -> Vision Self-Critique Gate (ALL Visual Outputs):** Never present an HTML preview, inline visual, static banner, or `r01` mockup based on source code or file size alone. Always:
   1. Render it in a real browser/Chromium across target themes (Light & Dark) and viewports.
-  2. Run `slop-scan.mjs` and `dom-audit.mjs` against the rendered preview to verify `0` Wave-2 pile-ups, `0` `svg-system-font-hero`, `0` `unloaded-webfonts`, `0` `low-contrast-text`, and `0` `stuck-hidden-reveal`.
+  2. Run `slop-scan.mjs` and `dom-audit.mjs` against the rendered preview to verify `0` Wave-2 pile-ups, `0` `svg-system-font-hero`, `0` `unloaded-webfonts`, `0` `low-contrast-text`, `0` `unloaded-css-image`, and `0` `stuck-hidden-reveal`.
   3. **Open the rendered PNG/WebP screenshot with your image viewer** and inspect it ruthlessly against the Section 0 Kill List. If anything reads like a generic AI template, delete the slop and re-render before showing the user.
 
 ---

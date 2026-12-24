@@ -182,6 +182,49 @@ try {
     assert.equal(await has('svg-system-font-hero'), false, 'small chart axis label false-positived');
 
     console.log('v9+ DOM audit gates (text contrast, switch hit-target, stuck reveal, dark antialiased review, unloaded webfonts, svg-system-font-hero) passed');
+
+    // 5. Content that is painted away: broken CSS images, and marked art that is hidden, shifted or covered
+    await page.setViewportSize({ width: 1000, height: 700 });
+    const svgUri = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M0 0h9v9H0z'/%3E%3C/svg%3E";
+    const scene = async (css = '', marker = 'data-must-see="lantern"') => {
+      await page.setContent(`<style>
+        body { margin: 0; background: #fff; color: #111; }
+        .scene { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .scene svg { display: block; width: 100%; height: 100%; }
+        main { position: relative; width: 360px; min-height: 700px; background: #fff; }
+        .bubble { padding: 16px; background: #eee; -webkit-mask-box-image: url("${svgUri}") 3 fill; }
+        .icon { width: 20px; height: 20px; background: linear-gradient(#111, #111); mask: url(#cut); }
+        ${css}
+      </style>
+      <div class="scene" ${marker}><svg viewBox="0 0 1000 700"><mask id="cut"><rect width="20" height="20" fill="#fff"/></mask><rect width="1000" height="700" fill="#cde"/><circle cx="800" cy="350" r="90" fill="#d80"/></svg></div>
+      <main><p class="bubble">Where did the lantern go?</p><div class="icon"></div></main>`);
+      return audit();
+    };
+    const clean = await scene();
+    assert.deepEqual([clean.issues, clean.reviews], [[], []], 'intact scene and valid masks must stay quiet');
+    const brokenImage = (result) => result.issues.find((issue) => issue.id === 'unloaded-css-image')?.detail ?? '';
+    assert.match(brokenImage(await scene('.bubble { -webkit-mask-box-image: url("%3Csvg") 3 fill; }')), /mask.*p\.bubble/, 'bubble hidden by a broken mask passed');
+    assert.match(brokenImage(await scene('.icon::before { content: ""; background: url("data:image/png;base64,AAAA"); }')), /background.*div\.icon::before/, 'broken pseudo-element background passed');
+    for (const [css, expected] of [
+      ['.scene { visibility: hidden; }', /lantern.*hidden/],
+      ['.scene svg { transform: translateX(60%); }', /lantern.*visible/],
+      ['main { width: 940px; }', /lantern.*visible/],
+    ]) {
+      const { pass, reviews } = await scene(css);
+      assert.equal(pass, true);
+      assert(reviews.some((message) => expected.test(message)), `marked art passed silently with ${css}`);
+      assert.deepEqual((await scene(css, '')).reviews, [], 'unmarked art must not be guessed at');
+    }
+    assert.deepEqual((await scene('main { width: 940px; background: none; } .bubble { width: 200px; }')).reviews, [], 'transparent column does not cover art');
+    const ring = '<g data-must-see="ring"><circle cx="800" cy="350" r="90" fill="none" stroke="#d80" stroke-width="8"/></g>';
+    for (const [css, count] of [['', 0], ['main { width: 940px; }', 1]]) {
+      await scene(css, '');
+      await page.evaluate((markup) => { document.querySelector('.scene svg').innerHTML += markup; }, ring);
+      assert.equal((await audit()).reviews.length, count, 'an outlined shape is judged on its strokes, not its gaps');
+    }
+    await scene('.scene { position: relative; margin-top: 900px; height: 700px; }');
+    assert((await audit()).reviews.some((message) => /scroll.*lantern/i.test(message)), 'off-screen art must ask for a scroll, not claim it is covered');
+    console.log('painted-away content (broken CSS images, hidden, shifted and covered art) passed');
     await page.close();
   }
 } finally {

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Zero-dep single-source-of-truth browser DOM audit probe for `recast`.
-// Pure JS (no child_process, no network, no env reads).
+// Pure JS (no child_process, no env reads). In the page it re-requests only image URLs the page's own CSS already uses.
+// The printed expression returns a promise: await it (page.evaluate does; raw CDP needs awaitPromise: true).
 //
 // Usage:
 //   node dom-audit.mjs --print      # prints ready-to-eval browser IIFE for Playwright / CDP / orca eval
 //   node dom-audit.mjs --self-test  # verifies all deterministic checks against synthetic failing DOMs
 
-export function runDomAuditInBrowser() {
+export async function runDomAuditInBrowser() {
   const issues = [];
   const vw = window.innerWidth;
   const vh = window.innerHeight || 900;
@@ -496,12 +497,102 @@ export function runDomAuditInBrowser() {
     issues.push({ id: 'svg-system-font-hero', detail: sysSvgHits.length + ' large SVG hero/banner(s) use generic system font headlines: ' + sysSvgHits.slice(0, 3).join(', ') });
   }
 
+  // 13. Art marked data-must-see="name" that is hidden, shifted out of view, or covered (opt-in, reviews only)
+  const marked = [...document.querySelectorAll('[data-must-see]')];
+  if (marked.length > 0) {
+    // Background art is usually pointer-events:none, which hit testing skips.
+    const hittable = new CSSStyleSheet();
+    hittable.replaceSync('* { pointer-events: auto !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hittable];
+    try {
+      for (const el of marked) {
+        const name = el.getAttribute('data-must-see') || el.tagName.toLowerCase();
+        const art = el.closest('svg') ? el : el.querySelector('svg, img, canvas, video') || el;
+        const drawing = art !== el || el.closest('svg') !== null;
+        const r = art.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(art).visibility === 'hidden' || effectiveOpacity(art) < 0.05) {
+          reviews.push('Marked art "' + name + '" is hidden; confirm that this state should not show it.');
+          continue;
+        }
+        let seen = 0;
+        let total = 0;
+        for (let i = 0; i < 100; i++) {
+          const x = r.left + r.width * ((i % 10) + 0.5) / 10;
+          const y = r.top + r.height * (Math.floor(i / 10) + 0.5) / 10;
+          if (y < 0 || y >= vh) continue;
+          const inside = x >= 0 && x < vw;
+          let hit = false;
+          let covered = false;
+          for (const top of inside ? document.elementsFromPoint(x, y) : []) {
+            hit = top === art || (drawing && art.contains(top));
+            // Reaching the shape's own <svg> means this point is a gap in the shape.
+            if (hit || (top.tagName === 'svg' && top.contains(art))) break;
+            const fill = parseRgba(getComputedStyle(top).backgroundColor);
+            covered = /^(?:IMG|VIDEO|CANVAS)$/.test(top.tagName) || (fill !== null && fill.a >= 0.9);
+            if (covered && effectiveOpacity(top) >= 0.9) break;
+            covered = false;
+          }
+          if (inside && !hit && !covered && art.ownerSVGElement) continue;
+          total++;
+          if (hit) seen++;
+        }
+        if (total === 0) {
+          reviews.push('Scroll marked art "' + name + '" into view and rerun the audit.');
+        } else if (seen / total < 0.5) {
+          reviews.push('Only ' + Math.round(100 * seen / total) + '% of marked art "' + name + '" is visible; check for a shift, clipping or content covering it.');
+        }
+      }
+    } finally {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== hittable);
+    }
+  }
+
+  // 14. CSS images that do not load. A failed mask hides the whole element, text included.
+  const cssImages = new Map();
+  for (const el of document.querySelectorAll('*')) {
+    if (!el.getClientRects().length) continue;
+    for (const pseudo of ['', '::before', '::after']) {
+      const cs = getComputedStyle(el, pseudo || null);
+      if (cs.visibility === 'hidden' || (pseudo && (cs.content === 'none' || cs.content === 'normal'))) continue;
+      for (const prop of ['mask-image', '-webkit-mask-box-image-source', 'background-image', 'border-image-source']) {
+        const value = cs.getPropertyValue(prop) || '';
+        // image-set() may list formats this browser never requests.
+        if (value.includes('image-set(')) continue;
+        for (const m of value.matchAll(/url\("((?:[^"\\]|\\.)*)"\)/g)) {
+          const url = m[1].replace(/\\(.)/g, '$1');
+          if (url.startsWith('#')) continue;
+          const mask = prop.includes('mask');
+          const key = mask + url;
+          if (!cssImages.has(key)) {
+            const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : '';
+            cssImages.set(key, { url, mask, where: prop + ' on ' + el.tagName.toLowerCase() + cls + pseudo });
+          }
+        }
+      }
+    }
+  }
+  const imageStates = await Promise.all([...cssImages.values()].map(({ url, mask, where }) => new Promise((done) => {
+    const img = new Image();
+    // Browsers fetch masks with CORS, so a mask can fail where a background loads.
+    if (mask) img.crossOrigin = 'anonymous';
+    img.onload = () => done(null);
+    img.onerror = () => done({ where, failed: true });
+    setTimeout(() => done({ where, failed: false }), 5000);
+    img.src = url;
+  })));
+  const brokenCssImages = imageStates.filter((state) => state?.failed).map((state) => state.where);
+  if (brokenCssImages.length > 0) {
+    issues.push({ id: 'unloaded-css-image', detail: brokenCssImages.length + ' CSS image URL(s) do not load: ' + brokenCssImages.slice(0, 5).join(', ') });
+  }
+  const slowCssImages = imageStates.filter((state) => state && !state.failed).map((state) => state.where);
+  if (slowCssImages.length > 0) reviews.push('CSS image still loading after 5s: ' + slowCssImages.slice(0, 5).join(', '));
+
   return { path: location.pathname, vw, pass: issues.length === 0, issues, reviews };
 }
 
 export const DOM_AUDIT_IIFE = `(${runDomAuditInBrowser.toString()})()`;
 
-function runSelfTest() {
+async function runSelfTest() {
   // Minimal synthetic DOM harness proving real past visual defects fail loud
   function makeEl({
     tag = 'BUTTON', text = '', rect = { left: 0, top: 100, right: 80, bottom: 132, width: 80, height: 32 },
@@ -599,7 +690,7 @@ function runSelfTest() {
         return [];
       },
     };
-    const res = runDomAuditInBrowser();
+    const res = await runDomAuditInBrowser();
     const ids = new Set(res.issues.map((i) => i.id));
     for (const expected of [
       'mini-table-pagination',
@@ -633,7 +724,7 @@ const isCli = process.argv[1] && process.argv[1].endsWith('dom-audit.mjs');
 if (isCli) {
   const args = process.argv.slice(2);
   if (args.includes('--self-test')) {
-    runSelfTest();
+    await runSelfTest();
   } else if (args.includes('--print')) {
     console.log(DOM_AUDIT_IIFE);
   } else {
