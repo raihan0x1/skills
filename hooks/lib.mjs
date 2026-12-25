@@ -112,6 +112,30 @@ export function splitShellSegments(command) {
   return segments;
 }
 
+const TRANSPARENT_WRAPPERS = new Set(['rtk', 'sudo', 'env', 'command', 'time', 'nice', 'nohup']);
+
+export function unwrapCommandTokens(rawTokens) {
+  let i = 0;
+  while (i < rawTokens.length) {
+    const tok = rawTokens[i];
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) {
+      i++;
+      continue;
+    }
+    if (tok === 'rtk' && rawTokens[i + 1] === 'bypass') {
+      i += 2;
+      continue;
+    }
+    if (TRANSPARENT_WRAPPERS.has(tok)) {
+      i++;
+      while (i < rawTokens.length && rawTokens[i].startsWith('-')) i++;
+      continue;
+    }
+    break;
+  }
+  return rawTokens.slice(i);
+}
+
 export function isShellTool(toolName) {
   return /^(Bash|run_command)$/i.test(toolName);
 }

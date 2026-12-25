@@ -2,7 +2,7 @@
 // PreToolUse guardrail: hard-blocks root/home/workspace deletes and prompts user confirmation before deleting outside the workspace.
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, normalize, parse, relative, resolve } from 'node:path';
-import { emitAllow, emitAsk, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
+import { emitAllow, emitAsk, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments, unwrapCommandTokens } from './lib.mjs';
 
 const HOME = resolve(homedir());
 const TMP_ROOTS = [...new Set([resolve('/tmp'), resolve('/private/tmp'), resolve(tmpdir())])];
@@ -50,10 +50,7 @@ export function checkDeleteOutsideEvent(ev, env = process.env, depth = 0) {
   const allowOutside = env.HANSTER_ALLOW_OUTSIDE_DELETE === '1';
 
   for (const seg of splitShellSegments(ev.command)) {
-    const rawTokens = tokenize(seg);
-    let start = 0;
-    while (start < rawTokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rawTokens[start])) start++;
-    const tokens = rawTokens.slice(start);
+    const tokens = unwrapCommandTokens(tokenize(seg));
     if (!tokens.length) continue;
 
     if (/^(sh|bash|zsh)$/.test(tokens[0]) && tokens[1] === '-c' && tokens[2]) {

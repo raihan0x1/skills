@@ -218,6 +218,8 @@ test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respe
     'git push --force origin feat/x',
     'git push -f',
     'FOO=1 git push -f origin feat/x',
+    'rtk git push origin main',
+    'rtk bypass git push --force origin feat/x',
     'git push origin main',
     'git push origin HEAD:refs/heads/master',
     'git push origin +feat/x',

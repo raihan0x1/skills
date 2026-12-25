@@ -2,7 +2,7 @@
 // PreToolUse guardrail: prompts explicit user confirmation (Stop Point) before force-pushes or direct pushes to main/master.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { emitAllow, emitAsk, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
+import { emitAllow, emitAsk, isShellTool, parseEvent, readHookPayload, splitShellSegments, unwrapCommandTokens } from './lib.mjs';
 
 const PROTECTED_BRANCHES = new Set(['main', 'master']);
 
@@ -24,9 +24,7 @@ export function checkProtectedPushEvent(ev, env = process.env, depth = 0) {
 
   for (const seg of splitShellSegments(ev.command)) {
     const rawTokens = seg.match(/'[^']*'|"[^"]*"|\S+/g) || [];
-    let start = 0;
-    while (start < rawTokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rawTokens[start])) start++;
-    const tokens = rawTokens.slice(start);
+    const tokens = unwrapCommandTokens(rawTokens);
     if (!tokens.length) continue;
 
     if (/^(sh|bash|zsh)$/.test(tokens[0]) && tokens[1] === '-c' && tokens[2]) {
