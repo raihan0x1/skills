@@ -220,6 +220,7 @@ test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respe
     'FOO=1 git push -f origin feat/x',
     'rtk git push origin main',
     'rtk bypass git push --force origin feat/x',
+    'rtk proxy git push origin main',
     'git push origin main',
     'git push origin HEAD:refs/heads/master',
     'git push origin +feat/x',

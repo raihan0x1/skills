@@ -122,7 +122,7 @@ export function unwrapCommandTokens(rawTokens) {
       i++;
       continue;
     }
-    if (tok === 'rtk' && rawTokens[i + 1] === 'bypass') {
+    if (tok === 'rtk' && (rawTokens[i + 1] === 'bypass' || rawTokens[i + 1] === 'proxy')) {
       i += 2;
       continue;
     }
