@@ -5,6 +5,7 @@ import { basename, resolve } from 'node:path';
 import { emitAllow, emitDeny, isFileTool, isShellTool, parseEvent, readHookPayload } from './lib.mjs';
 
 const SAFE_ENV_NAMES = /^\.env\.(example|sample|template|dist|schema)$/i;
+const SAFE_SSH_FILES = /(^|[\\/])\.ssh[\\/](config|known_hosts|authorized_keys|.*\.pub)$/i;
 const SENSITIVE_BASENAMES = [
   /^\.env(\..+)?$/i,
   /^id_(rsa|ed25519|ecdsa|dsa)$/i,
@@ -16,15 +17,16 @@ const SENSITIVE_BASENAMES = [
   /\.(pem|p12|pfx|key)$/i,
 ];
 const SENSITIVE_PATHS = [
-  /(^|\/)\.ssh(\/|$)/i,
-  /(^|\/)\.aws\/credentials\b/i,
-  /(^|\/)\.gnupg(\/|$)/i,
+  /(^|[\\/])\.ssh([\\/]|$)/i,
+  /(^|[\\/])\.aws[\\/]credentials\b/i,
+  /(^|[\\/])\.gnupg([\\/]|$)/i,
 ];
 
 export function isSensitiveFilePath(rawPath) {
   if (!rawPath) return false;
   const cleaned = String(rawPath).trim().replace(/^['"]|['"]$/g, '');
-  if (!cleaned) return false;
+  if (!cleaned || /\s/.test(cleaned)) return false;
+  if (SAFE_SSH_FILES.test(cleaned)) return false;
   const base = basename(cleaned);
   if (SAFE_ENV_NAMES.test(base)) return false;
   if (SENSITIVE_BASENAMES.some((re) => re.test(base))) return true;

@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// PreToolUse guardrail: blocks rm, find -delete, and git clean aimed outside the active workspace (or at ~ / /).
+// PreToolUse guardrail: hard-blocks root/home/workspace deletes and prompts user confirmation before deleting outside the workspace.
 import { homedir, tmpdir } from 'node:os';
-import { isAbsolute, normalize, relative, resolve } from 'node:path';
-import { emitAllow, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
+import { isAbsolute, normalize, parse, relative, resolve } from 'node:path';
+import { emitAllow, emitAsk, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
 
 const HOME = resolve(homedir());
 const TMP_ROOTS = [...new Set([resolve('/tmp'), resolve('/private/tmp'), resolve(tmpdir())])];
+
+function isRootPath(absPath) {
+  return absPath === '/' || absPath === parse(absPath).root;
+}
 
 function isInside(parent, candidate) {
   const rel = relative(parent, candidate);
@@ -39,10 +43,11 @@ function tokenize(segment) {
   return out;
 }
 
-export function checkDeleteOutsideEvent(ev, depth = 0) {
+export function checkDeleteOutsideEvent(ev, env = process.env, depth = 0) {
   if (!ev || !isShellTool(ev.toolName) || !ev.command || depth > 2) return null;
   const workspace = resolve(ev.cwd || process.cwd());
   let currentDir = workspace;
+  const allowOutside = env.HANSTER_ALLOW_OUTSIDE_DELETE === '1';
 
   for (const seg of splitShellSegments(ev.command)) {
     const rawTokens = tokenize(seg);
@@ -52,7 +57,7 @@ export function checkDeleteOutsideEvent(ev, depth = 0) {
     if (!tokens.length) continue;
 
     if (/^(sh|bash|zsh)$/.test(tokens[0]) && tokens[1] === '-c' && tokens[2]) {
-      const nested = checkDeleteOutsideEvent({ ...ev, command: tokens[2], cwd: currentDir }, depth + 1);
+      const nested = checkDeleteOutsideEvent({ ...ev, command: tokens[2], cwd: currentDir }, env, depth + 1);
       if (nested) return nested;
       continue;
     }
@@ -70,11 +75,17 @@ export function checkDeleteOutsideEvent(ev, depth = 0) {
         if (/^\$|\$\{/.test(raw) && !raw.startsWith('$HOME') && !raw.startsWith('${HOME}')) continue;
         const abs = expandTarget(raw, currentDir);
         if (!abs) continue;
-        if (abs === '/' || abs === HOME || abs === workspace) {
-          return `Blocked by Hanster guard-delete-outside: refusing to delete root/home/workspace path "${raw}".`;
+        if (isRootPath(abs) || abs === HOME || abs === workspace) {
+          return {
+            action: 'deny',
+            reason: `Blocked by Hanster guard-delete-outside: refusing to delete root/home/workspace path "${raw}".`,
+          };
         }
-        if (!isInside(workspace, abs) && !isExplicitTempSubpath(raw, abs)) {
-          return `Blocked by Hanster guard-delete-outside: "${raw}" resolves to "${abs}", outside workspace "${workspace}".`;
+        if (!allowOutside && !isInside(workspace, abs) && !isExplicitTempSubpath(raw, abs)) {
+          return {
+            action: 'ask',
+            reason: `Confirm delete outside workspace: "${raw}" resolves to "${abs}" (outside "${workspace}"). Approve to continue or re-run with HANSTER_ALLOW_OUTSIDE_DELETE=1 after user confirmation.`,
+          };
         }
       }
     }
@@ -89,8 +100,17 @@ export function checkDeleteOutsideEvent(ev, depth = 0) {
       for (const raw of checkList) {
         const abs = expandTarget(raw, currentDir);
         if (!abs) continue;
-        if (abs === '/' || abs === HOME || (!isInside(workspace, abs) && abs !== workspace && !isExplicitTempSubpath(raw, abs))) {
-          return `Blocked by Hanster guard-delete-outside: "find ... -delete" targets "${abs}", outside workspace "${workspace}".`;
+        if (isRootPath(abs) || abs === HOME) {
+          return {
+            action: 'deny',
+            reason: `Blocked by Hanster guard-delete-outside: refusing "find ... -delete" on root/home path "${abs}".`,
+          };
+        }
+        if (!allowOutside && !isInside(workspace, abs) && abs !== workspace && !isExplicitTempSubpath(raw, abs)) {
+          return {
+            action: 'ask',
+            reason: `Confirm "find ... -delete" outside workspace: targets "${abs}" (outside "${workspace}").`,
+          };
         }
       }
     }
@@ -103,8 +123,11 @@ export function checkDeleteOutsideEvent(ev, depth = 0) {
         idx = 3;
       }
       if (tokens[idx] === 'clean' && tokens.slice(idx + 1).some((t) => /^-[a-z]*f|--force/.test(t))) {
-        if (gitDir !== workspace && !isInside(workspace, gitDir)) {
-          return `Blocked by Hanster guard-delete-outside: "git clean" targets "${gitDir}", outside workspace "${workspace}".`;
+        if (!allowOutside && gitDir !== workspace && !isInside(workspace, gitDir)) {
+          return {
+            action: 'ask',
+            reason: `Confirm "git clean" outside workspace: targets "${gitDir}" (outside "${workspace}").`,
+          };
         }
       }
     }
@@ -116,11 +139,17 @@ export function checkDeleteOutsideEvent(ev, depth = 0) {
         const raw = m[2];
         const abs = expandTarget(raw, currentDir);
         if (!abs) continue;
-        if (abs === '/' || abs === HOME || abs === workspace) {
-          return `Blocked by Hanster guard-delete-outside: inline script refuses to delete root/home/workspace path "${raw}".`;
+        if (isRootPath(abs) || abs === HOME || abs === workspace) {
+          return {
+            action: 'deny',
+            reason: `Blocked by Hanster guard-delete-outside: inline script refuses to delete root/home/workspace path "${raw}".`,
+          };
         }
-        if (!isInside(workspace, abs) && !isExplicitTempSubpath(raw, abs)) {
-          return `Blocked by Hanster guard-delete-outside: inline script delete targets "${abs}", outside workspace "${workspace}".`;
+        if (!allowOutside && !isInside(workspace, abs) && !isExplicitTempSubpath(raw, abs)) {
+          return {
+            action: 'ask',
+            reason: `Confirm inline script delete outside workspace: targets "${abs}" (outside "${workspace}").`,
+          };
         }
       }
     }
@@ -132,9 +161,10 @@ const isCli = process.argv[1] && resolve(process.argv[1]) === resolve(import.met
 if (isCli) {
   try {
     const ev = parseEvent(readHookPayload());
-    const reason = checkDeleteOutsideEvent(ev);
-    if (reason) emitDeny(ev.isAntigravity, reason);
-    else emitAllow();
+    const verdict = checkDeleteOutsideEvent(ev);
+    if (!verdict) emitAllow();
+    else if (verdict.action === 'deny') emitDeny(ev.isAntigravity, verdict.reason);
+    else emitAsk(ev, verdict.reason);
   } catch {
     emitAllow();
   }

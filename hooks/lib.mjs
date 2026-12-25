@@ -12,7 +12,14 @@ export function readHookPayload() {
   }
 }
 
-export function parseEvent(payload) {
+export function isCodexClient(payload, env = process.env) {
+  if (env.HANSTER_HOOK_CLIENT === 'codex') return true;
+  if (env.HANSTER_HOOK_CLIENT === 'claude') return false;
+  if (env.CODEX_THREAD_ID || env.CODEX_SANDBOX || env.CODEX_HOME) return true;
+  return Boolean(payload && typeof payload === 'object' && 'codex_thread_id' in payload);
+}
+
+export function parseEvent(payload, env = process.env) {
   if (!payload || typeof payload !== 'object') return null;
   const isAntigravity =
     'toolCall' in payload ||
@@ -25,6 +32,7 @@ export function parseEvent(payload) {
     const args = tc.args || {};
     return {
       isAntigravity: true,
+      isCodex: false,
       toolName: String(tc.name || ''),
       command: typeof args.CommandLine === 'string' ? args.CommandLine : '',
       filePath:
@@ -47,6 +55,7 @@ export function parseEvent(payload) {
   const input = payload.tool_input || {};
   return {
     isAntigravity: false,
+    isCodex: isCodexClient(payload, env),
     toolName: String(payload.tool_name || ''),
     command: typeof input.command === 'string' ? input.command : '',
     filePath: typeof input.file_path === 'string' ? input.file_path : '',
@@ -121,6 +130,25 @@ export function emitDeny(isAntigravity, reason) {
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
+        permissionDecisionReason: reason,
+      },
+    })}\n`
+  );
+}
+
+// Interactive confirmation prompt: Antigravity uses force_ask, Claude Code uses ask,
+// and Codex falls back to deny (Codex CLI does not support PreToolUse "ask" and would fail open).
+export function emitAsk(ev, reason) {
+  if (ev?.isAntigravity) {
+    process.stdout.write(`${JSON.stringify({ decision: 'force_ask', reason })}\n`);
+    return;
+  }
+  const decision = ev?.isCodex ? 'deny' : 'ask';
+  process.stdout.write(
+    `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: decision,
         permissionDecisionReason: reason,
       },
     })}\n`

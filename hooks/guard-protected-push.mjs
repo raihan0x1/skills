@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// PreToolUse guardrail: blocks force-pushes and direct pushes to main/master unless explicitly opted in.
+// PreToolUse guardrail: prompts explicit user confirmation (Stop Point) before force-pushes or direct pushes to main/master.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { emitAllow, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
+import { emitAllow, emitAsk, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
 
 const PROTECTED_BRANCHES = new Set(['main', 'master']);
 
@@ -85,7 +85,7 @@ if (isCli) {
   try {
     const ev = parseEvent(readHookPayload());
     const reason = checkProtectedPushEvent(ev);
-    if (reason) emitDeny(ev.isAntigravity, reason);
+    if (reason) emitAsk(ev, reason);
     else emitAllow();
   } catch {
     emitAllow();

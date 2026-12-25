@@ -143,35 +143,57 @@ test('guard-secrets blocks sensitive files and allows safe templates in BOTH Ant
   assert.deepEqual(malformed, {});
 });
 
-test('guard-delete-outside blocks out-of-workspace deletes (incl. cd/env bypasses) and allows workspace/temp subpaths', () => {
+test('guard-delete-outside hard-denies catastrophic paths, asks on Antigravity/Claude (denies on Codex) for outside paths, and allows workspace/temp subpaths', () => {
   const ws = mkdtempSync(join(tmpdir(), 'hanster-ws-'));
   try {
-    const blocked = [
-      'rm -rf /',
-      'rm -rf ~',
-      'FOO=1 rm -rf ~',
-      'rm -rf ../escape-dir',
-      'cd .. && rm -rf sibling',
-      'find / -name foo -delete',
-      'git -C /var clean -fd',
-      'rm -rf .',
-      'rm -rf /tmp',
-    ];
-    for (const cmd of blocked) {
+    const catastrophic = ['rm -rf /', 'rm -rf ~', 'FOO=1 rm -rf ~', 'find / -name foo -delete', 'rm -rf .'];
+    for (const cmd of catastrophic) {
       const agy = runHook('hooks/guard-delete-outside.mjs', {
         conversationId: 'c1',
         cwd: ws,
         toolCall: { name: 'run_command', args: { CommandLine: cmd } },
       });
-      assert.equal(agy.decision, 'deny', `Expected Antigravity deny for: ${cmd}`);
+      assert.equal(agy.decision, 'deny', `Expected Antigravity hard deny for: ${cmd}`);
 
       const cc = runHook('hooks/guard-delete-outside.mjs', {
         cwd: ws,
         tool_name: 'Bash',
         tool_input: { command: cmd },
       });
-      assert.equal(cc.hookSpecificOutput?.permissionDecision, 'deny', `Expected Claude/Codex deny for: ${cmd}`);
+      assert.equal(cc.hookSpecificOutput?.permissionDecision, 'deny', `Expected Claude hard deny for: ${cmd}`);
     }
+
+    const askOutside = ['rm -rf ../escape-dir', 'cd .. && rm -rf sibling', 'git -C /var clean -fd', 'rm -rf /tmp'];
+    for (const cmd of askOutside) {
+      const agy = runHook('hooks/guard-delete-outside.mjs', {
+        conversationId: 'c1',
+        cwd: ws,
+        toolCall: { name: 'run_command', args: { CommandLine: cmd } },
+      });
+      assert.equal(agy.decision, 'force_ask', `Expected Antigravity force_ask for: ${cmd}`);
+
+      const cc = runHook('hooks/guard-delete-outside.mjs', {
+        cwd: ws,
+        tool_name: 'Bash',
+        tool_input: { command: cmd },
+      });
+      assert.equal(cc.hookSpecificOutput?.permissionDecision, 'ask', `Expected Claude ask for: ${cmd}`);
+
+      const codex = runHook(
+        'hooks/guard-delete-outside.mjs',
+        { cwd: ws, tool_name: 'Bash', tool_input: { command: cmd } },
+        { HANSTER_HOOK_CLIENT: 'codex' }
+      );
+      assert.equal(codex.hookSpecificOutput?.permissionDecision, 'deny', `Expected Codex deny (never fail-open) for: ${cmd}`);
+    }
+
+    // Explicit env opt-in allows non-catastrophic outside delete
+    const optIn = runHook(
+      'hooks/guard-delete-outside.mjs',
+      { cwd: ws, tool_name: 'Bash', tool_input: { command: 'rm -rf ../escape-dir' } },
+      { HANSTER_ALLOW_OUTSIDE_DELETE: '1' }
+    );
+    assert.deepEqual(optIn, {});
 
     const allowed = [
       'rm -rf dist/output',
@@ -191,8 +213,8 @@ test('guard-delete-outside blocks out-of-workspace deletes (incl. cd/env bypasse
   }
 });
 
-test('guard-protected-push blocks force-push and main/master push, respects explicit env opt-in, allows feature branch', () => {
-  const blocked = [
+test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respects opt-in, and allows feature branches', () => {
+  const guarded = [
     'git push --force origin feat/x',
     'git push -f',
     'FOO=1 git push -f origin feat/x',
@@ -200,13 +222,27 @@ test('guard-protected-push blocks force-push and main/master push, respects expl
     'git push origin HEAD:refs/heads/master',
     'git push origin +feat/x',
   ];
-  for (const cmd of blocked) {
+  for (const cmd of guarded) {
     const agy = runHook('hooks/guard-protected-push.mjs', {
       conversationId: 'c1',
       cwd: REPO_ROOT,
       toolCall: { name: 'run_command', args: { CommandLine: cmd } },
     });
-    assert.equal(agy.decision, 'deny', `Expected deny for: ${cmd}`);
+    assert.equal(agy.decision, 'force_ask', `Expected Antigravity force_ask for: ${cmd}`);
+
+    const cc = runHook('hooks/guard-protected-push.mjs', {
+      cwd: REPO_ROOT,
+      tool_name: 'Bash',
+      tool_input: { command: cmd },
+    });
+    assert.equal(cc.hookSpecificOutput?.permissionDecision, 'ask', `Expected Claude ask for: ${cmd}`);
+
+    const codex = runHook(
+      'hooks/guard-protected-push.mjs',
+      { cwd: REPO_ROOT, tool_name: 'Bash', tool_input: { command: cmd } },
+      { HANSTER_HOOK_CLIENT: 'codex' }
+    );
+    assert.equal(codex.hookSpecificOutput?.permissionDecision, 'deny', `Expected Codex deny for: ${cmd}`);
   }
 
   // Feature branch push allowed
@@ -217,7 +253,7 @@ test('guard-protected-push blocks force-push and main/master push, respects expl
   });
   assert.deepEqual(feat, {});
 
-  // Bare `git push` while checked out on main -> deny; on feature branch -> allow
+  // Bare `git push` while checked out on main -> ask (Claude) / deny (Codex); on feature branch -> allow
   const gitMainDir = mkdtempSync(join(tmpdir(), 'hanster-git-main-'));
   const gitFeatDir = mkdtempSync(join(tmpdir(), 'hanster-git-feat-'));
   try {
@@ -228,7 +264,14 @@ test('guard-protected-push blocks force-push and main/master push, respects expl
       tool_name: 'Bash',
       tool_input: { command: 'git push' },
     });
-    assert.equal(bareMain.hookSpecificOutput?.permissionDecision, 'deny');
+    assert.equal(bareMain.hookSpecificOutput?.permissionDecision, 'ask');
+
+    const bareMainCodex = runHook(
+      'hooks/guard-protected-push.mjs',
+      { cwd: gitMainDir, tool_name: 'Bash', tool_input: { command: 'git push' } },
+      { HANSTER_HOOK_CLIENT: 'codex' }
+    );
+    assert.equal(bareMainCodex.hookSpecificOutput?.permissionDecision, 'deny');
 
     const bareFeat = runHook('hooks/guard-protected-push.mjs', {
       cwd: gitFeatDir,
@@ -363,6 +406,18 @@ test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases, Keychai
     }
   }
 
+  // Safe ~/.ssh/config and echo text mentioning ~/.ssh/config remain allowed
+  for (const cmd of [
+    'grep -i myhost ~/.ssh/config',
+    'echo "=== Check ~/.ssh/config ===" && grep -i myhost ~/.ssh/config',
+  ]) {
+    assert.deepEqual(
+      runHook('hooks/guard-secrets.mjs', { cwd: REPO_ROOT, tool_name: 'Bash', tool_input: { command: cmd } }),
+      {},
+      `Expected allow for safe ssh config command: ${cmd}`
+    );
+  }
+
   for (const cmd of [
     'python3 -c "import shutil; shutil.rmtree(\'/opt/outside/dir\')"',
     'node -e "require(\'fs\').rmSync(\'/opt/outside/dir\',{recursive:true})"',
@@ -373,10 +428,10 @@ test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases, Keychai
       tool_name: 'Bash',
       tool_input: { command: cmd },
     });
-    assert.equal(res.hookSpecificOutput?.permissionDecision, 'deny', `Expected deny for: ${cmd}`);
+    assert.equal(res.hookSpecificOutput?.permissionDecision, 'ask', `Expected Claude ask for: ${cmd}`);
   }
 
-  // Dry-run push to main must remain allowed; --mirror and sh -c force push must be blocked
+  // Dry-run push to main must remain allowed; --mirror and sh -c force push must ask on Claude / deny on Codex
   const dryPush = runHook('hooks/guard-protected-push.mjs', {
     cwd: REPO_ROOT,
     tool_name: 'Bash',
@@ -393,7 +448,7 @@ test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases, Keychai
       tool_name: 'Bash',
       tool_input: { command: cmd },
     });
-    assert.equal(res.hookSpecificOutput?.permissionDecision, 'deny', `Expected deny for: ${cmd}`);
+    assert.equal(res.hookSpecificOutput?.permissionDecision, 'ask', `Expected Claude ask for: ${cmd}`);
   }
 
   const setupSkill = readFileSync(join(REPO_ROOT, 'skills/setup-hanster/SKILL.md'), 'utf8');

@@ -2,12 +2,14 @@
 // Local symlink installer connecting this repo's skills (and opt-in global rule) to Claude Code, Codex, Antigravity, and OpenCode.
 // Never touches 0x1-ai-memory or external Tool Skills (e.g. ardia, orca-cli).
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readlinkSync,
   renameSync,
+  statSync,
   symlinkSync,
   unlinkSync,
 } from 'node:fs';
@@ -57,6 +59,28 @@ function pointsInto(linkPath, repoRoot) {
   }
 }
 
+function createLink(src, dest) {
+  const isDir = statSync(src).isDirectory();
+  if (process.platform === 'win32') {
+    if (isDir) {
+      symlinkSync(src, dest, 'junction');
+      return 'link';
+    }
+    try {
+      symlinkSync(src, dest, 'file');
+      return 'link';
+    } catch (err) {
+      if (err && (err.code === 'EPERM' || err.code === 'EACCES')) {
+        copyFileSync(src, dest);
+        return 'copy';
+      }
+      throw err;
+    }
+  }
+  symlinkSync(src, dest);
+  return 'link';
+}
+
 function ensureSymlink(src, dest, { dryRun, actions, backupRoot, agent }) {
   if (existsSync(dest) || isSymlink(dest)) {
     if (isSymlink(dest)) {
@@ -68,7 +92,7 @@ function ensureSymlink(src, dest, { dryRun, actions, backupRoot, agent }) {
       actions.push({ op: 'relink', dest, src });
       if (!dryRun) {
         unlinkSync(dest);
-        symlinkSync(src, dest);
+        createLink(src, dest);
       }
       return;
     }
@@ -82,14 +106,14 @@ function ensureSymlink(src, dest, { dryRun, actions, backupRoot, agent }) {
     if (!dryRun) {
       mkdirSync(backupDir, { recursive: true });
       renameSync(dest, backup);
-      symlinkSync(src, dest);
+      createLink(src, dest);
     }
     return;
   }
   actions.push({ op: 'link', dest, src });
   if (!dryRun) {
     mkdirSync(dirname(dest), { recursive: true });
-    symlinkSync(src, dest);
+    createLink(src, dest);
   }
 }
 

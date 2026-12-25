@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/session-context.mjs",
+        "command": "node ./hooks/session-context.mjs",
         "timeout": 10
       }
     ],
@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/guard-secrets.mjs",
+            "command": "node ./hooks/guard-secrets.mjs",
             "timeout": 5
           }
         ]
@@ -23,12 +23,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/guard-delete-outside.mjs",
+            "command": "node ./hooks/guard-delete-outside.mjs",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/guard-protected-push.mjs",
+            "command": "node ./hooks/guard-protected-push.mjs",
             "timeout": 5
           }
         ]
