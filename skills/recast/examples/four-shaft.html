@@ -1,0 +1,513 @@
+<!doctype html>
+<!--
+  Recast example: Persuade, alternating surface cadence. Original work, MIT (fonts: SIL OFL, see fonts/).
+  Study the decisions, then design from your own product. Do not reuse this layout, palette, or domain.
+
+  1. The product draws the page. Every fabric is computed from a real weaving draft (threading, tie-up,
+     treadling, yarn colours), then hung, folded, rolled and stuffed by one small shader. No stock photos.
+  2. Every section has its own silhouette: a diagonal of hanging lengths, a close-up under glass, five
+     colour blocks, a grid, a length unrolling along a tape measure, a woven name.
+  3. The trade supplies the controls. You count threads with a pick glass and order with a tape measure.
+  4. Colour is chosen by the product. Pick a cloth and the whole page changes ground.
+  5. The page opens and closes on the same idea, at poster scale.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem('color-scheme')??'light dark'}catch{}</script>
+<title>Four Shaft, wool cloth by the metre</title>
+<style>
+@font-face{font-family:"Rethink Sans";font-weight:400;src:url(fonts/rethink-sans-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Rethink Sans";font-weight:600;src:url(fonts/rethink-sans-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Rethink Sans";font-weight:800;src:url(fonts/rethink-sans-latin-800-normal.woff2) format("woff2");font-display:swap}
+
+:root{
+  color-scheme:light dark;
+  /* --tint and --deep come from the chosen cloth; see setCloth(). */
+  --tint:#f7ab92; --deep:#74200f;
+  --ground:light-dark(var(--tint),color-mix(in oklab,var(--deep) 70%,#0b0b0c));
+  --bg:light-dark(color-mix(in oklab,var(--tint) 13%,#fcfcfb),color-mix(in oklab,var(--deep) 16%,#101011));
+  --ink:light-dark(color-mix(in oklab,var(--deep) 34%,#0f0f10),color-mix(in oklab,var(--tint) 16%,#f6f6f4));
+  --muted:color-mix(in oklab,var(--ink) 78%,var(--bg));
+  --line:color-mix(in oklab,var(--ink) 22%,transparent);
+  --accent:light-dark(var(--deep),var(--tint));
+  --on-accent:light-dark(#fff,#141414);
+  --panel:color-mix(in oklab,var(--deep) 88%,#0c0c0d);
+  --on-panel:color-mix(in oklab,var(--tint) 34%,#fff);
+  --panel-muted:color-mix(in oklab,var(--on-panel) 84%,var(--panel));
+  --panel-line:color-mix(in oklab,var(--on-panel) 30%,transparent);
+  --pad:clamp(20px,4.4vw,72px);
+  --ease-out:cubic-bezier(.23,1,.32,1);
+}
+:root:has(>head>meta[name="color-scheme"][content="dark"]){color-scheme:dark}
+:root:has(>head>meta[name="color-scheme"][content="light"]){color-scheme:light}
+*{box-sizing:border-box;margin:0}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{font:400 17px/1.5 "Rethink Sans",sans-serif;background:var(--bg);color:var(--ink);overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+canvas{display:block}
+h1,h2{font-weight:800;letter-spacing:-.028em;line-height:.9;text-wrap:balance}
+h2{font-size:clamp(2.9rem,1rem + 6vw,6.6rem)}
+p{text-wrap:pretty}
+output,.fig{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.cta{display:inline-flex;align-items:center;justify-content:center;min-height:58px;padding:0 28px;border:0;background:var(--accent);color:var(--on-accent);font-weight:600;font-size:1.1rem;text-decoration:none;transition:transform 150ms var(--ease-out)}
+@media(prefers-reduced-motion:no-preference){.cta:active,.tag:active{transform:scale(.96)}}
+
+/* Hero: five lengths on a rail. Their hems step down to leave room for the words. */
+.hero{position:relative;height:max(660px,100svh);background:var(--ground);overflow:clip}
+.bar{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 var(--pad)}
+.bar a{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;text-decoration:none;font-weight:600}
+.bar .mark{font-weight:800;letter-spacing:-.03em;font-size:1.35rem}
+.bar nav{display:flex;gap:clamp(16px,2.4vw,36px)}
+@media(hover:hover){.bar nav a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}}
+.rail{position:absolute;z-index:2;left:0;right:0;top:64px;height:9px;background:var(--ink)}
+#drape{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;z-index:2;left:0;top:0;min-width:44px;min-height:44px;padding:5px 12px;border:0;background:#fff;color:#141414;text-align:left;font-size:14px;line-height:1.25;box-shadow:0 2px 5px rgb(0 0 0/.35);transition:transform 150ms var(--ease-out)}
+.tag b{display:block;font-weight:800;font-size:16px;letter-spacing:-.01em}
+.tag[aria-pressed=true]{background:var(--deep);color:#fff}
+.pitch{position:absolute;z-index:1;left:var(--pad);bottom:clamp(22px,4.4svh,48px);width:fit-content}
+h1{font-size:clamp(4.3rem,12vw,min(12rem,23svh));line-height:.84;letter-spacing:-.035em;margin-left:-.05em}
+.pitch div{display:flex;align-items:center;gap:20px 32px;margin-top:clamp(20px,3.4svh,34px);width:0;min-width:100%}
+.pitch p{flex:1;font-size:1.06rem;line-height:1.42;font-weight:600}
+.pitch .cta{flex:none}
+
+.selvedge{width:100%;height:76px}
+
+/* Pick glass */
+.close{position:relative;height:max(620px,92svh);overflow:clip;background:var(--panel)}
+.close>canvas{position:absolute;inset:0;width:100%;height:100%}
+.label{position:absolute;left:var(--pad);bottom:clamp(20px,6svh,64px);width:min(560px,calc(100% - 2*var(--pad)));padding:clamp(24px,2.8vw,42px);background:var(--bg);box-shadow:0 14px 30px -10px rgb(0 0 0/.6)}
+.label::before{content:"";position:absolute;inset:8px;border:2px dashed var(--accent);opacity:.6;pointer-events:none}
+.label h2{font-size:clamp(2.6rem,1rem + 4.6vw,5rem)}
+.label p{margin-top:18px}
+.label .count{font-weight:600;font-size:1.12rem}
+.glass{position:absolute;left:0;top:0;width:312px;height:312px;padding:0;border:0;background:none;cursor:grab;touch-action:none;filter:drop-shadow(0 18px 16px rgb(0 0 0/.5))}
+.glass:active{cursor:grabbing}
+.glass canvas{width:100%;height:100%}
+.glass:focus-visible{outline:4px solid var(--on-panel);outline-offset:4px}
+
+/* Five blocks, five jobs */
+.jobs header{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:24px 64px;align-items:end;padding:clamp(88px,11vw,168px) var(--pad) clamp(40px,5vw,72px)}
+.jobs header p{font-size:1.1rem}
+.blocks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.block{--t:#f7ab92;--d:#74200f;position:relative;display:flex;flex-direction:column;overflow:clip;padding:0 0 26px;border:0;background:light-dark(var(--t),color-mix(in oklab,var(--d) 78%,#0b0b0c));color:light-dark(color-mix(in oklab,var(--d) 40%,#0f0f10),#fff);text-align:left}
+.block canvas{width:100%;height:clamp(300px,29vw,470px)}
+.block>*:not(canvas){margin-inline:clamp(16px,1.6vw,26px)}
+.block b{font-weight:800;font-size:clamp(2rem,2.75vw,3.1rem);letter-spacing:-.045em;line-height:1;margin-top:18px}
+.block span{margin-top:8px;line-height:1.35;min-height:4.05em}
+.block .fig{min-height:0;margin-top:14px;font-weight:600;font-size:1.15rem}
+.block em{font-style:normal;font-weight:600;margin-top:14px;min-height:44px;display:flex;align-items:center;justify-content:center;border:2px solid currentColor}
+.block[aria-pressed=true] em{background:light-dark(var(--d),#fff);border-color:transparent;color:light-dark(#fff,#141414)}
+.block:focus-visible{outline-offset:-8px;outline-color:currentColor}
+@media(hover:hover){.block:not([aria-pressed=true]):hover em{background:color-mix(in oklab,currentColor 14%,transparent)}}
+
+/* Draft */
+.draft{background:var(--panel);color:var(--on-panel);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(36px,6vw,104px);padding:clamp(88px,10vw,152px) var(--pad);align-items:center}
+.draft :focus-visible{outline-color:var(--on-panel)}
+.draft p{margin-top:22px;max-width:46ch;color:var(--panel-muted)}
+.draft .read{color:var(--on-panel);font-weight:600;min-height:4.5em}
+.draft canvas{width:100%;touch-action:pan-y;cursor:crosshair}
+fieldset{border:0;padding:0;margin-top:24px;min-width:0}
+legend{font-weight:600;padding:0;margin-bottom:8px}
+.seg{display:flex;border:2px solid var(--on-panel)}
+.seg button{flex:1 1 auto;min-height:44px;padding:0 8px;border:0;background:transparent;font-weight:600;font-size:16px}
+.seg button+button{border-left:2px solid var(--on-panel)}
+.seg button[aria-pressed=true]{background:var(--on-panel);color:var(--panel)}
+.seg button:focus-visible{outline-offset:-6px;outline-color:currentColor}
+.range{margin-top:26px}
+.range label{display:flex;justify-content:space-between;font-weight:600}
+.range input{display:block;width:100%;height:44px;margin:0;appearance:none;background:transparent;cursor:pointer}
+.range input::-webkit-slider-runnable-track{height:3px;background:var(--panel-line)}
+.range input::-moz-range-track{height:3px;background:var(--panel-line)}
+.range input::-webkit-slider-thumb{appearance:none;width:16px;height:34px;margin-top:-15.5px;background:var(--on-panel);border-radius:2px}
+.range input::-moz-range-thumb{width:16px;height:34px;background:var(--on-panel);border:0;border-radius:2px}
+
+/* Order: the cloth unrolls along a tape measure, drawn to scale. */
+.order{padding-top:clamp(88px,10vw,152px)}
+.order header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 48px;padding:0 var(--pad)}
+.big{font-size:clamp(6rem,2rem + 14vw,14.5rem);font-weight:800;letter-spacing:-.07em;line-height:.72;color:var(--accent)}
+.big small{font-size:.3em;letter-spacing:-.03em;margin-left:.16em}
+.bench{position:relative;margin-top:clamp(44px,5vw,76px)}
+#unroll{width:100%;height:calc(max(8px,100vw/12*.06) + max(108px,12.5vw) + 34px)}
+.tape{position:relative;height:66px;overflow:clip;background:#f4bd35;color:#1b1408;
+  --m:calc(100%/12);background-image:linear-gradient(90deg,#1b1408 0 2px,transparent 2px),linear-gradient(90deg,#1b1408 0 1px,transparent 1px);background-size:var(--m) 100%,calc(100%/120) 14px;background-repeat:repeat-x}
+.tape i{position:absolute;bottom:7px;font-style:normal;font-weight:800;font-size:clamp(14px,1.5vw,20px);translate:calc(-100% - 12px) 0}
+.tape input{position:absolute;left:calc(var(--m) - 8px);width:calc(var(--m)*11 + 16px);inset-block:0;height:100%;margin:0;appearance:none;background:transparent;cursor:ew-resize}
+.tape input::-webkit-slider-thumb{appearance:none;width:16px;height:66px;background:var(--deep);border:0}
+.tape input::-moz-range-thumb{width:16px;height:66px;background:var(--deep);border:0;border-radius:0}
+.tape input:focus-visible{outline-offset:-5px;outline-color:#1b1408}
+.bill{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,5fr) minmax(0,4fr);gap:32px clamp(32px,5vw,88px);align-items:end;padding:clamp(40px,4.6vw,68px) var(--pad) clamp(88px,10vw,152px)}
+.makes{font-weight:800;font-size:clamp(1.6rem,1rem + 1.7vw,2.5rem);line-height:1.08;letter-spacing:-.03em;align-self:start;text-wrap:balance}
+dl div{display:flex;justify-content:space-between;gap:24px;padding:11px 0;border-top:1px solid var(--line)}
+dt{color:var(--muted)} dd{font-weight:600;text-align:right}
+.total{font-weight:800;font-size:clamp(3rem,2rem + 2.4vw,4.4rem);letter-spacing:-.05em;line-height:1}
+.bill .cta{width:100%;margin-top:18px}
+.note{margin-top:12px;color:var(--muted);font-size:15px;min-height:3em}
+
+footer{background:var(--ground);overflow:clip}
+footer canvas{width:100%}
+footer div{display:flex;flex-wrap:wrap;gap:12px 48px;align-items:center;justify-content:space-between;padding:20px var(--pad) 32px;font-weight:600}
+footer button{min-height:44px;padding:0 18px;border:2px solid currentColor;background:transparent;font-weight:600}
+
+/* Objects settle as their block arrives. Content is visible without this. */
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
+  .block canvas{animation:settle both linear;animation-timeline:view();animation-range:entry 0% entry 90%}
+  .block:nth-child(even) canvas{animation-range:entry 10% cover 34%}
+  @keyframes settle{from{translate:0 -44px}to{translate:0 0}}
+}}
+
+@media(max-width:1000px){
+  .draft,.bill,.jobs header{grid-template-columns:minmax(0,1fr)}
+  .blocks{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+  .block{flex:0 0 min(76vw,340px);scroll-snap-align:start}
+  .block canvas{height:340px}.block b{font-size:2.6rem}
+}
+@media(max-width:620px){
+  .bar nav a:first-child{display:none}
+  .pitch{right:var(--pad);width:auto}.pitch div{flex-direction:column;align-items:stretch;margin-top:18px;gap:16px}
+  .pitch p{font-size:1rem}
+  .tag{padding:4px 5px;font-size:13px}.tag b{font-size:13px;letter-spacing:-.03em}.tag span{display:none}
+  .glass{width:232px;height:232px}
+  .seg button{font-size:15px;padding:0 4px}
+  .tape i:nth-of-type(odd){display:none}
+}
+</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <div class="bar"><a class="mark" href="#top">Four Shaft</a><nav aria-label="Main"><a href="#cloths">Cloths</a><a href="#draft">Draft</a><a href="#order">Order</a></nav></div>
+  <canvas id="drape" role="img" aria-label="Five lengths of wool cloth hanging from a rail"></canvas>
+  <div class="rail"></div>
+  <div id="tags" role="group" aria-label="Choose a cloth"></div>
+  <div class="pitch" id="pitch"><h1>Cloth you<br>can read</h1><div><p>Five wool cloths from four-shaft looms. Each starts as a draft, a small grid that says which threads rise. This page weaves from the same drafts.</p><a class="cta" href="#order">Order a length</a></div></div>
+</header>
+<canvas class="selvedge" id="selvedge" aria-hidden="true"></canvas>
+<main>
+  <section class="close" id="close" aria-labelledby="h-close">
+    <canvas id="field" aria-hidden="true"></canvas>
+    <button class="glass" id="glass" type="button" aria-label="Pick glass. Drag it, or press the arrow keys, to look closer."><canvas id="lens"></canvas></button>
+    <div class="label"><h2 id="h-close">Count the threads</h2><p>Weavers check cloth with a pick glass, a small magnifier with a ruler in its frame. Drag this one across the cloth.</p><p class="count" id="count" role="status"></p></div>
+  </section>
+  <section class="jobs" id="cloths" aria-labelledby="h-jobs">
+    <header><h2 id="h-jobs">Five cloths, five jobs</h2><p>Pure wool, 150 cm wide, dyed as yarn so the colour runs right through. Choose one and the page changes with it.</p></header>
+    <div class="blocks" id="blocks" role="group" aria-label="Cloths"></div>
+  </section>
+  <section class="draft" id="draft" aria-labelledby="h-draft">
+    <div>
+      <h2 id="h-draft">Redraw it</h2>
+      <p>The top grid threads each warp end through a shaft. The side grid says which treadle to press. Change either one and every cloth on this page is woven again.</p>
+      <fieldset><legend>Threading</legend><div class="seg" id="threading"></div></fieldset>
+      <fieldset><legend>Treadling</legend><div class="seg" id="treadling"></div></fieldset>
+      <div class="range"><label for="row">Row <output id="rowout" for="row"></output></label><input id="row" type="range" min="1" max="24" value="5"></div>
+      <p class="read" id="read"></p>
+    </div>
+    <canvas id="grid" role="img"></canvas>
+  </section>
+  <section class="order" id="order" aria-labelledby="h-order">
+    <header><h2 id="h-order">Order by<br>the metre</h2><output class="big" id="metres" for="len"></output></header>
+    <div class="bench">
+      <canvas id="unroll" role="img"></canvas>
+      <div class="tape" id="tape"><input id="len" type="range" min="1" max="12" value="6" aria-label="Length in metres"></div>
+    </div>
+    <div class="bill">
+      <p class="makes" id="makes" role="status"></p>
+      <dl id="sum"></dl>
+      <div><p class="total fig" id="total"></p><button class="cta" type="button" id="copy">Copy order note</button><p class="note" id="note" role="status">Cloth, length and price, ready to paste into an email.</p></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <canvas id="name" role="img" aria-label="Four Shaft, woven in the chosen cloth"></canvas>
+  <div><p>A fictional mill, made as a Recast example.</p><button type="button" id="theme"></button></div>
+</footer>
+
+<script>
+/* A draft is the whole product: thread i sits on shaft thread[i], row j presses treadle treadle[j],
+   and tie[treadle] lists the shafts that rise. Colours repeat along each axis. */
+const TWILL=[[1,2],[2,3],[3,4],[4,1]], TABBY=[[1,3],[2,4]];
+const fill=(...runs)=>runs.flatMap(([c,n])=>Array(n).fill(c));
+const check=fill(['#1f6a43',8],['#eef2df',8],['#1f6a43',2],['#eda91f',2],['#eef2df',4]);
+const cloths=[
+  {name:'Partridge',kind:'Bird’s-eye diamond',use:'chairs and cushions',gsm:480,price:92,rate:.7,cm:[9,9],tint:'#f7ab92',deep:'#74200f',makes:[['cushion',.6],['armchair',5.5]],
+   thread:[1,2,3,4,3,2],treadle:[1,2,3,4,3,2],tie:TWILL,warp:['#f6cdbb'],weft:['#b5321c']},
+  {name:'Heron',kind:'Broken herringbone',use:'coats and blankets',gsm:540,price:104,rate:.6,cm:[10,9],tint:'#9fc8ea',deep:'#123a63',makes:[['blanket',2],['coat',2.5]],
+   thread:[1,2,3,4,1,2,3,4,2,1,4,3,2,1,4,3],treadle:[1,2,3,4],tie:TWILL,warp:['#dbe7ee'],weft:['#23507d']},
+  {name:'Magpie',kind:'Houndstooth twill',use:'jackets and upholstery',gsm:510,price:98,rate:.65,cm:[8,8],tint:'#f4b82e',deep:'#222022',makes:[['jacket',2],['dining chair',.7]],
+   thread:[1,2,3,4],treadle:[1,2,3,4],tie:TWILL,warp:fill(['#212124',4],['#f2eee4',4]),weft:fill(['#212124',4],['#f2eee4',4])},
+  {name:'Linnet',kind:'Plain-weave check',use:'curtains and shirting',gsm:290,price:68,rate:1.1,cm:[14,13],tint:'#b3d67c',deep:'#17472e',makes:[['shirt',1.6],['pair of curtains',5,'pairs of curtains']],
+   thread:[1,2,3,4],treadle:[1,2],tie:TABBY,warp:check,weft:check},
+  {name:'Curlew',kind:'Two-by-two basket',use:'rugs and throws',gsm:620,price:116,rate:.5,cm:[6,6],tint:'#d2aee6',deep:'#48295f',makes:[['throw',1.8],['hall rug',3]],
+   thread:[1,3,2,4],treadle:[1,1,2,2],tie:TABBY,warp:['#e6d2ee'],weft:['#6d4589']},
+];
+const ORDERS={Straight:[1,2,3,4],Point:[1,2,3,4,1,2,3,4,3,2,1,4,3,2],Broken:[1,2,3,4,2,1,4,3]};
+const $=id=>document.getElementById(id);
+const at=(a,i)=>a[((i%a.length)+a.length)%a.length];
+const lifts=(c,j)=>c.tie[at(c.treadle,j)-1]??[];
+const warpUp=(c,i,j)=>lifts(c,j).includes(at(c.thread,i));
+const lcm=(a,b)=>{let x=a,y=b;while(y)[x,y]=[y,x%y];return a*b/x};
+const rnd=n=>{const v=Math.sin(n*91.7)*43758.5;return v-Math.floor(v)};
+const dpr=Math.min(devicePixelRatio||1,2);
+const draft={thread:'As woven',treadle:'As woven'};
+let picked=cloths[0],pick=5,metres=6;
+/* The five cloths as currently drafted. A new treadling uses all four treadles, so it brings the twill tie-up;
+   a new threading keeps the cloth's own, or a shaft could stay down for good. */
+const drafted=c=>{const {thread:a,treadle:b}=draft;if(a===b&&a==='As woven')return c;
+  return {...c,id:c.name+a+b,tie:b==='As woven'?c.tie:TWILL,thread:ORDERS[a]??c.thread,treadle:ORDERS[b]??c.treadle}};
+
+/* One thread: a flat colour, darker at its edges, with a few fibres. */
+function thread(g,x,y,w,h,col,vertical,endA,endB){
+  g.fillStyle=col;g.fillRect(x,y,w,h);
+  const s=vertical?g.createLinearGradient(x,0,x+w,0):g.createLinearGradient(0,y,0,y+h);
+  s.addColorStop(0,'rgb(0 0 0/.34)');s.addColorStop(.28,'rgb(255 255 255/.10)');s.addColorStop(.5,'rgb(255 255 255/.16)');s.addColorStop(1,'rgb(0 0 0/.36)');
+  g.fillStyle=s;g.fillRect(x,y,w,h);
+  const len=vertical?h:w,cut=len*.24;
+  for(const [on,near] of [[endA,true],[endB,false]])if(on){
+    const a=vertical?y:x,e=near?a:a+len,q=near?e+cut:e-cut,d=vertical?g.createLinearGradient(0,e,0,q):g.createLinearGradient(e,0,q,0);
+    d.addColorStop(0,'rgb(0 0 0/.42)');d.addColorStop(1,'rgb(0 0 0/0)');g.fillStyle=d;
+    vertical?g.fillRect(x,near?y:y+len-cut,w,cut):g.fillRect(near?x:x+len-cut,y,cut,h);
+  }
+  if(w>7){g.strokeStyle='rgb(255 255 255/.13)';g.lineWidth=Math.max(.6,w/18);g.beginPath();
+    for(let k=1;k<4;k++){const o=k/4;vertical?(g.moveTo(x+w*(o-.12),y),g.lineTo(x+w*(o+.12),y+h)):(g.moveTo(x,y+h*(o+.12)),g.lineTo(x+w,y+h*(o-.12)))}g.stroke()}
+}
+const tiles=new Map();
+/* Cell size is in device pixels and whole, so repeats never blur. */
+function tile(c,s,bare){
+  const key=(c.id??c.name)+s+(bare?'w':'');if(tiles.has(key))return tiles.get(key);
+  const nx=lcm(c.thread.length,c.warp.length),ny=bare?1:lcm(c.treadle.length,c.weft.length);
+  const t=document.createElement('canvas');t.width=nx*s;t.height=ny*s;const g=t.getContext('2d'),m=Math.max(.5,s*.05);
+  if(!bare){g.fillStyle='#17120f';g.fillRect(0,0,t.width,t.height)}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const x=i*s,y=j*s;
+    if(bare)thread(g,x+s*.17,y,s*.66,s,at(c.warp,i),true);
+    else if(warpUp(c,i,j))thread(g,x+m,y,s-2*m,s,at(c.warp,i),true,!warpUp(c,i,j-1),!warpUp(c,i,j+1));
+    else thread(g,x,y+m,s,s-2*m,at(c.weft,j),false,warpUp(c,i-1,j),warpUp(c,i+1,j));
+  }
+  tiles.set(key,t);return t;
+}
+function size(cv,w=cv.clientWidth,h=cv.clientHeight){w=Math.round(w*dpr);h=Math.round(h*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}else cv.getContext('2d')?.clearRect(0,0,w,h);return cv.getContext('2d')}
+const cloth=(g,c,css)=>g.createPattern(tile(c,Math.max(2,Math.round(css*dpr))),'repeat');
+
+/* The studio: one shader that hangs, stuffs, folds and rolls a woven tile. All lengths are CSS pixels. */
+const VERT=`#version 300 es
+uniform vec4 uBox;uniform vec2 uSize;uniform vec2 uTurn;out vec2 p;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);p=q*(uBox.zw+140.)-70.;vec2 c=uBox.zw*.5,d=p-c;
+vec2 s=uBox.xy+c+vec2(d.x*uTurn.x-d.y*uTurn.y,d.x*uTurn.y+d.y*uTurn.x);gl_Position=vec4(s/uSize*vec2(2,-2)+vec2(-1,1),0,1);}`;
+const FRAG=`#version 300 es
+precision highp float;in vec2 p;out vec4 o;
+uniform vec4 uBox;uniform vec2 uTile;uniform float uCell,uTime,uFolds,uSeed,uPush,uFringe,uDark;uniform int uShape;
+uniform sampler2D uTex,uWarp;
+float hash(float n){return fract(sin(n*91.7)*43758.5);}
+float fold(vec2 q){float y=q.y/uBox.w,g=mix(.45,1.,smoothstep(0.,.8,y)),a=6.2832*uFolds*q.x/uBox.z+uSeed;
+ return g*(.72*sin(a+.8*sin(q.y*.0042+uSeed*2.)+uTime)+.3*sin(a*1.83+uSeed*3.-q.y*.0035-uTime*.7));}
+float puff(vec2 q){vec2 c=q/uBox.zw*2.-1.;vec2 e=c/vec2(.84+.13*c.y*c.y,.84+.13*c.x*c.x);vec2 k=max(vec2(0),1.-pow(abs(e),vec2(2.4)));
+ float r=atan(c.y,c.x);return sqrt(k.x*k.y)*(1.+.035*sin(r*18.+uSeed)*(1.-k.x*k.y));}
+float strand(vec2 u,float top,out vec3 col){float id=floor(u.x/uCell),h=hash(id+uSeed),y=u.y-top;float x=u.x+sin(y*.16+h*6.)*1.3*smoothstep(0.,uFringe,y);
+ id=floor(x/uCell);float f=abs(fract(x/uCell)-.5);col=texture(uWarp,vec2((id+.5)*uCell/uTile.x,.5)).rgb*(1.05-f)*mix(1.,.75,smoothstep(0.,uFringe,y));
+ return step(0.,y)*step(y,uFringe*(.72+.28*hash(id*1.7+uSeed)))*smoothstep(.40,.30,f);}
+void main(){
+ vec2 q=p;float W=uBox.z,H=uBox.w,a=0.,s=1.;vec2 uv=q;vec3 col=vec3(0);vec3 add=vec3(0);float over=0.;
+ if(uShape==0){ // hanging length
+  float t=clamp(q.y/H,0.,1.2);q.x-=uPush*t*t;
+  if(uDark>0.){a=uDark*step(0.,q.y)*smoothstep(-22.,22.,q.x)*smoothstep(-22.,22.,W-q.x)*smoothstep(-34.,34.,H-q.y);o=vec4(0,0,0,a);return;}
+  float z=fold(q),amp=W/uFolds*.17,dz=(fold(q+vec2(1,0))-fold(q-vec2(1,0)))*.5*amp;
+  uv=vec2(q.x+z*amp*.7,q.y-z*amp*.34);
+  float l=dot(normalize(vec3(-dz,-.1,1.)),normalize(vec3(-.62,-.3,.72)));
+  s=mix(.4,1.16,smoothstep(.0,.98,l))*mix(.78,1.,smoothstep(-.9,.4,z))*mix(.55,1.,smoothstep(0.,30.,q.y));
+  float e=2.+2.*sin(q.y*.012+uSeed);a=smoothstep(e-.6,e+.6,q.x)*smoothstep(e-.6,e+.6,W-q.x)*step(0.,q.y);
+  if(uv.y>H){vec3 c;float k=uFringe>0.?strand(uv,H,c):0.;o=vec4(c*s*k*a,k*a);return;}
+  s*=mix(1.,.72,smoothstep(H-13.,H-12.,uv.y)*smoothstep(H-9.,H-10.,uv.y));
+ }else if(uShape==1){ // cushion
+  if(uDark>0.){vec2 c=(q/uBox.zw*2.-1.)/vec2(1.04,1.);a=uDark*smoothstep(1.25,.5,length(c*vec2(.9,1.)));o=vec4(0,0,0,a);return;}
+  float h=puff(q),d=W*.3;vec2 g=vec2(puff(q+vec2(1,0))-puff(q-vec2(1,0)),puff(q+vec2(0,1))-puff(q-vec2(0,1)))*.5*d;
+  a=smoothstep(0.,.16,h);uv=q+(q-uBox.zw*.5)*(.16*(1.-h));
+  float l=dot(normalize(vec3(-g,1.)),normalize(vec3(-.5,-.62,.68)));s=mix(.28,1.14,smoothstep(-.25,.98,l));
+  over=smoothstep(.30,.24,h);add=texture(uTex,vec2(.5),8.).rgb*mix(.35,1.,smoothstep(-.3,.8,l));
+ }else if(uShape==2){ // folded pile
+  float n=uFolds,L=H/n;if(uDark>0.){a=uDark*smoothstep(-26.,20.,q.x)*smoothstep(-26.,20.,W-q.x)*smoothstep(-22.,14.,H-q.y)*smoothstep(-10.,40.,q.y);o=vec4(0,0,0,a);return;}
+  float y=q.y+5.*sin(q.x/W*3.14+uSeed)*(1.-q.y/H);float i=floor(y/L),f=y/L-i;if(i<0.||i>=n){o=vec4(0);return;}
+  float v=(f-.5)*2.,lx=hash(i+uSeed)*9.,rx=hash(i+uSeed+9.)*9.,r=L*.5;float in1=lx+r-sqrt(max(0.,1.-v*v))*r,in2=rx+r-sqrt(max(0.,1.-v*v))*r;
+  a=smoothstep(in1-.7,in1+.7,q.x)*smoothstep(in2-.7,in2+.7,W-q.x);float t=asin(clamp(v,-1.,1.));
+  uv=vec2(q.x+i*41.,t*L*.62+i*53.);s=.34+.8*max(0.,cos(t+.55));s*=mix(.62,1.,smoothstep(0.,22.,q.x-in1))*mix(.62,1.,smoothstep(0.,22.,W-q.x-in2));
+  if(i>0.){vec3 c;vec2 u=vec2(q.x,y);float k=strand(u,L*.94,c);if(q.x>lx+r&&q.x<W-rx-r&&k>.0){over=k;add=c*.95;}}
+ }else{ // roll, standing or lying
+  bool lie=uShape==4;if(lie){q=vec2(q.y,q.x);float k=W;W=H;H=k;}
+  float R=W*.5,E=R*(lie?.42:.3),x=(q.x-R)/R;
+  if(uDark>0.){a=uDark*(lie?smoothstep(1.5,.6,length(vec2((p.x-uBox.z*.5)/(uBox.z*.52),(p.y-uBox.w*.96)/18.))):smoothstep(1.5,.5,length(vec2((p.x-uBox.z*.56)/(uBox.z*.7),(p.y-uBox.w*.96)/20.))));o=vec4(0,0,0,a);return;}
+  if(abs(x)>=1.){o=vec4(0);return;}
+  float c=sqrt(1.-x*x),t=asin(x),edge=smoothstep(1.,.985,abs(x));float top=E-E*c;
+  a=edge*smoothstep(top-.7,top+.7,q.y)*smoothstep(-.7,.7,H-E+E*c-q.y);
+  uv=vec2(R*t,q.y-E*c);if(lie)uv=uv.yx;s=.26+.92*max(0.,cos(t+(lie?.75:.6)));s*=1.-.45*smoothstep(.07,.0,abs(t-(lie?-.1:.52)))*step(lie?-.1:.52,t);
+  vec2 k=vec2(x,(q.y-E)/E);float r=length(k);
+  if(r<1.){float w=r*7.+atan(k.y,k.x)/6.2832;vec3 m=texture(uTex,vec2(floor(w)*.37+.1,.3),4.).rgb;m*=mix(.42,1.05,smoothstep(.5,.2,abs(fract(w)-.5)));if(r<.17)m=vec3(.09,.07,.06);over=1.;add=m*(lie?.86:.98);}
+ }
+ col=mix(texture(uTex,uv/uTile).rgb*s,add,over);o=vec4(col*a,a);
+}`;
+function studio(cv){
+  const gl=cv.getContext('webgl2',{antialias:false});if(!gl)return null;
+  const pr=gl.createProgram();for(const[k,src]of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,FRAG]]){const sh=gl.createShader(k);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(sh));return null}gl.attachShader(pr,sh)}
+  gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const u=n=>gl.getUniformLocation(pr,n),at={};for(const n of['uBox','uSize','uTurn','uTile','uCell','uTime','uFolds','uSeed','uPush','uFringe','uDark','uShape','uTex','uWarp'])at[n]=u(n);
+  gl.uniform1i(at.uTex,0);gl.uniform1i(at.uWarp,1);
+  const seen=new Map(),tex=(c,s,bare)=>{const src=tile(c,s,bare);if(!seen.has(src)){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);seen.set(src,t)}return seen.get(src)};
+  return {clear(w,h){const W=Math.round(w*dpr),H=Math.round(h*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}gl.viewport(0,0,W,H);gl.uniform2f(at.uSize,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)},
+    put(c,{x,y,w,h,shape=0,folds=3,seed=0,push=0,time=0,fringe=0,cell=5,turn=0,dark=0}){
+      const s=Math.round(cell*dpr),t=tile(c,s);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex(c,s,true));gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex(c,s));
+      /* activeTexture is set before tex() so a first upload binds to the right unit. */
+      gl.uniform2f(at.uTile,t.width/dpr,t.height/dpr);gl.uniform1f(at.uCell,s/dpr);gl.uniform1f(at.uTime,time);gl.uniform1f(at.uFolds,folds);gl.uniform1f(at.uSeed,seed);gl.uniform1f(at.uPush,push);gl.uniform1f(at.uFringe,fringe);gl.uniform1i(at.uShape,shape);gl.uniform2f(at.uTurn,Math.cos(turn),Math.sin(turn));
+      if(dark){gl.uniform1f(at.uDark,dark);gl.uniform4f(at.uBox,x+(shape===0?16:0),y+(shape===0?0:shape===1?h*.12:4),w,h+(shape===0?12:0));gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+      gl.uniform1f(at.uDark,0);gl.uniform4f(at.uBox,x,y,w,h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}};
+}
+/* Without WebGL 2 the same boxes are filled with flat cloth. */
+const flat=cv=>({clear(w,h){this.g=size(cv,w,h);this.g.setTransform(1,0,0,1,0,0)},put(c,{x,y,w,h,cell=5}){this.g.fillStyle=cloth(this.g,c,cell);this.g.fillRect(x*dpr,y*dpr,w*dpr,h*dpr)}});
+
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const stage=studio($('drape'))??flat($('drape'));
+const lengths=cloths.map((_,i)=>({push:0,v:0,drop:0,goal:0,seed:i*1.7+.4}));
+let raf=0,last=0,seen=true,born=performance.now();
+function layout(){
+  const H=$('top').clientHeight,W=innerWidth,r=$('pitch').getBoundingClientRect(),h=$('top').getBoundingClientRect(),room=r.top-h.top-73-46,w=W/5;
+  lengths.forEach((l,i)=>{l.w=w-(W<620?6:16);l.x=i*w+(W<620?3:8);const over=l.x<r.right+20;l.goal=(over?room*[.6,.74,.88,.8,.94][i]:(H-73)*[0,0,.6,.72,.84][i])+(cloths[i]===picked?(over?room*.06:40):0);
+    const t=$('tags').children[i];t.style.translate=`${Math.round(l.x+(l.w-t.offsetWidth)/2)}px ${Math.round(73+l.goal-t.offsetHeight-26)}px`});
+}
+function drape(now=0){
+  raf=0;const dt=Math.min(.05,(now-last)/1000||.016);last=now;const calm=still.matches;
+  stage.clear(innerWidth,$('top').clientHeight);
+  for(let i=4;i>=0;i--){const l=lengths[i],k=calm?1:Math.min(1,Math.max(0,(now-born-i*70)/900)),open=1-(1-k)**4;
+    if(calm){l.drop=l.goal;l.push=0}else{l.drop+=(l.goal-l.drop)*(l.drop?Math.min(1,dt*9):1);l.v+=(-l.push*38-l.v*3.4)*dt;l.push+=l.v*dt}
+    stage.put(drafted(cloths[i]),{x:l.x,y:70,w:l.w,h:Math.max(30,l.drop*open),folds:innerWidth<620?1.6:2.6,seed:l.seed,push:l.push,time:calm?0:Math.sin(now/2600+i)*.32,fringe:22,cell:innerWidth<620?4:5,dark:.34})}
+  if(!calm&&seen&&!document.hidden)raf=requestAnimationFrame(drape);
+}
+const wake=()=>{if(!raf)raf=requestAnimationFrame(drape)};
+new IntersectionObserver(([e])=>{seen=e.isIntersecting;if(seen)wake()}).observe($('top'));
+document.addEventListener('visibilitychange',()=>document.hidden||wake());
+$('top').addEventListener('pointermove',e=>{const i=Math.floor(e.clientX/innerWidth*5),l=lengths[i];if(l&&e.clientY<73+l.goal)l.v+=Math.max(-60,Math.min(60,e.movementX))*2.4});
+
+/* Selvedge: the mill's name woven into the edge, one thread per pixel of type. */
+function selvedge(){
+  const c=drafted(picked),cv=$('selvedge'),g=size(cv),s=Math.round(4*dpr),cols=Math.ceil(cv.width/s),rows=Math.ceil(cv.height/s);
+  const t=document.createElement('canvas');t.width=cols;t.height=rows;const q=t.getContext('2d',{willReadFrequently:true});q.font='800 15px "Rethink Sans"';q.textBaseline='middle';q.letterSpacing='1px';
+  const say=`FOUR SHAFT   PURE WOOL   ${c.gsm} GRAMS   150 CM WIDE   `,w=q.measureText(say).width;for(let x=6;x<cols;x+=w)q.fillText(say,x,rows/2+1);
+  const d=q.getImageData(0,0,cols,rows).data,dark=c.deep,light=c.tint;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const on=d[(j*cols+i)*4+3]>110,rim=j<2||j>rows-3;
+    if(on||(rim&&i%4<2))thread(g,i*s,j*s,s,s,light,true);else (i+j)%2?thread(g,i*s,j*s,s,s,dark,false):thread(g,i*s,j*s,s,s,dark,true)}
+}
+
+/* Pick glass: the frame shows 2.5 cm of cloth, so its thread count is the real one. */
+const spot={x:.7,y:innerWidth<620?.25:.42};
+function field(){const g=size($('field')),c=drafted(picked);g.fillStyle=cloth(g,c,4);g.fillRect(0,0,g.canvas.width,g.canvas.height);
+  $('count').textContent=`${c.name} has ${c.cm[0]} warp ends and ${c.cm[1]} picks to the centimetre.`;lens()}
+function lens(){
+  const b=$('close'),gl=$('glass'),W=gl.offsetWidth,c=drafted(picked),x=Math.min(b.clientWidth-W,Math.max(0,spot.x*b.clientWidth-W/2)),y=Math.min(b.clientHeight-W,Math.max(0,spot.y*b.clientHeight-W/2));
+  gl.style.translate=`${x}px ${y}px`;
+  const g=size($('lens')),rim=Math.round(W*.085*dpr),S=g.canvas.width,open=S-2*rim,s=Math.max(4,Math.round(open/(2.5*c.cm[0]))),z=s/(4*dpr);
+  g.fillStyle='#17120f';g.fillRect(0,0,S,S);g.save();g.beginPath();g.rect(rim,rim,open,open);g.clip();
+  const p=g.createPattern(tile(c,s),'repeat');p.setTransform(new DOMMatrix([1,0,0,1,rim-Math.round((x*dpr+rim)*z),rim-Math.round((y*dpr+rim)*z)]));g.fillStyle=p;g.fillRect(rim,rim,open,open);
+  const v=g.createLinearGradient(rim,rim,S-rim,S-rim);v.addColorStop(0,'rgb(255 255 255/.2)');v.addColorStop(.35,'rgb(255 255 255/0)');v.addColorStop(1,'rgb(0 0 0/.28)');g.fillStyle=v;g.fillRect(rim,rim,open,open);g.restore();
+  g.fillStyle='#f4bd35';for(let i=0;i<=25;i++){const o=rim+open*i/25,h=rim*(i%10===0?.72:i%5===0?.5:.28);g.fillRect(o-dpr/2,rim-h,dpr,h);g.fillRect(rim-h,o-dpr/2,h,dpr)}
+}
+const glass=$('glass');let grip=null;
+glass.onpointerdown=e=>{glass.setPointerCapture(e.pointerId);const r=glass.getBoundingClientRect();grip=[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]};
+glass.onpointermove=e=>{if(!grip)return;const r=$('close').getBoundingClientRect();spot.x=(e.clientX-grip[0]-r.left)/r.width;spot.y=(e.clientY-grip[1]-r.top)/r.height;lens()};
+glass.onpointerup=glass.onpointercancel=()=>grip=null;
+glass.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;e.preventDefault();const b=$('close');spot.x=Math.min(.95,Math.max(.05,spot.x+d[0]*24/b.clientWidth));spot.y=Math.min(.95,Math.max(.05,spot.y+d[1]*24/b.clientHeight));lens()};
+
+/* Each cloth as the thing it is sold for. Sizes are fractions of the block. */
+const still_life=[
+  (W,H)=>[{x:W*.30,y:H*.30,w:W*.62,h:W*.60,shape:1,turn:.16,seed:2},{x:W*.07,y:H*.40,w:W*.66,h:W*.64,shape:1,turn:-.1,seed:1}],
+  (W,H)=>[{x:W*.12,y:H*.34,w:W*.78,h:H*.56,shape:2,folds:5,seed:3,fringe:26}],
+  (W,H)=>[{x:W*.10,y:H*.24,w:W*.27,h:H*.68,shape:3},{x:W*.62,y:H*.13,w:W*.28,h:H*.79,shape:3},{x:W*.35,y:H*.34,w:W*.29,h:H*.62,shape:3}],
+  (W,H)=>[{x:W*.13,y:-4,w:W*.76,h:H*.93,shape:0,folds:4.3,seed:.7}],
+  (W,H)=>{const r=Math.min(W*.30,H*.27),w=W*.80;return [{x:W*.11,y:H*.93-r*1.82,w,h:r,shape:4},{x:W*.05,y:H*.93-r,w,h:r,shape:4},{x:W*.17,y:H*.93-r*2.66,w:w*.92,h:r,shape:4}]},
+];
+const back=document.createElement('canvas'),bench=studio(back)??flat(back);
+function blocks(){cloths.forEach((c,i)=>{const cv=$('blocks').children[i].querySelector('canvas'),W=cv.clientWidth,H=cv.clientHeight;bench.clear(W,H);
+  for(const b of still_life[i](W,H))bench.put(drafted(c),{cell:i===3?3:4,dark:.36,...b});size(cv).drawImage(back,0,0)})}
+
+function grid(){
+  const c=drafted(picked),cv=$('grid'),cols=24,rows=24,u=cv.clientWidth/(cols+5.5),W=cv.clientWidth,H=u*(rows+5.5);cv.style.height=H+'px';
+  const g=size(cv);g.setTransform(dpr,0,0,dpr,0,0);
+  const css=getComputedStyle(document.querySelector('.draft')),ink=css.color,hot='#f4bd35',r=pick-1,y0=u*5,x1=u*(cols+1);
+  const box=(x,y,on,lit)=>{g.globalAlpha=.4;g.strokeStyle=ink;g.lineWidth=1;g.strokeRect(x+.5,y+.5,u-1,u-1);g.globalAlpha=1;if(on){g.fillStyle=lit?hot:ink;g.fillRect(x+u*.14,y+u*.14,u*.72,u*.72)}};
+  const up=lifts(c,r),tre=at(c.treadle,r);
+  for(let i=0;i<cols;i++)for(let s=1;s<=4;s++)box(i*u,(4-s)*u,at(c.thread,i)===s,up.includes(s));
+  for(let k=1;k<=4;k++)for(let s=1;s<=4;s++)box(x1+(k-1)*u,(4-s)*u,c.tie[k-1]?.includes(s),k===tre);
+  for(let j=0;j<rows;j++)for(let k=1;k<=4;k++)box(x1+(k-1)*u,y0+j*u,at(c.treadle,j)===k,j===r);
+  const s=Math.round(u*dpr);g.save();g.translate(0,y0);g.scale(u*dpr/s/dpr,u*dpr/s/dpr);g.fillStyle=g.createPattern(tile(c,s),'repeat');g.fillRect(0,0,cols*s,rows*s);g.restore();
+  g.strokeStyle=hot;g.lineWidth=4;g.strokeRect(2,y0+r*u-1,(cols+5)*u-4,u+2);
+  const n=[...Array(cols).keys()].filter(i=>warpUp(c,i,r)).length;
+  const cells=[...Array(576).keys()],same=c!==picked&&cells.every(k=>warpUp(c,k%24,k/24|0)===warpUp(picked,k%24,k/24|0));
+  $('rowout').textContent=`${pick} of ${rows}`;
+  $('read').textContent=`Treadle ${tre} lifts shafts ${[...up].sort().join(' and ')}. ${n} of ${cols} warp ends sit on top, and the weft covers the rest.${same?` ${c.name} comes out the same either way.`:''}`;
+  cv.setAttribute('aria-label',`Weaving draft for ${c.name}: threading above, treadling at the side, and the resulting cloth.`);
+}
+
+function unroll(){
+  const c=drafted(picked),cv=$('unroll'),g=size(cv),W=cv.width,m=W/12,top=8*dpr,h=cv.height-top-26*dpr,x=metres*m,R=(18+(12-metres)*2.1)*dpr*Math.min(1,innerWidth/900+.3);
+  g.shadowColor='rgb(0 0 0/.4)';g.shadowBlur=14*dpr;g.shadowOffsetY=8*dpr;g.fillStyle='#17120f';g.fillRect(-20,top,x+20,h);g.fillRect(x-R,top-6*dpr,2*R,h+12*dpr);g.shadowColor='transparent';
+  g.fillStyle=cloth(g,c,innerWidth<620?3:4);g.fillRect(0,top,x,h);
+  const d=g.createLinearGradient(x-R*2.6,0,x-R,0);d.addColorStop(0,'rgb(0 0 0/0)');d.addColorStop(1,'rgb(0 0 0/.5)');g.fillStyle=d;g.fillRect(x-R*2.6,top,R*1.6,h);
+  g.fillStyle=cloth(g,c,innerWidth<620?3:4);g.fillRect(x-R,top-6*dpr,2*R,h+12*dpr);
+  const s=g.createLinearGradient(x-R,0,x+R,0);s.addColorStop(0,'rgb(0 0 0/.5)');s.addColorStop(.3,'rgb(255 255 255/.18)');s.addColorStop(.55,'rgb(0 0 0/.05)');s.addColorStop(1,'rgb(0 0 0/.72)');g.fillStyle=s;g.fillRect(x-R,top-6*dpr,2*R,h+12*dpr);
+  cv.setAttribute('aria-label',`${metres} metres of ${c.name}, 150 cm wide, unrolled to scale along a tape measure.`);
+}
+const eur=n=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
+function order(){
+  const c=picked,kg=c.gsm*1.5*metres/1000,days=Math.max(1,Math.ceil(metres/(c.rate*7))),unit=metres===1?'metre':'metres';
+  $('metres').innerHTML=`${metres}<small>m</small>`;$('len').setAttribute('aria-valuetext',`${metres} ${unit}`);
+  const can=c.makes.map(([one,each,many])=>[Math.floor(metres/each+1e-9),one,many??one+'s']).filter(([n])=>n).map(([n,one,many])=>`${n} ${n===1?one:many}`);
+  $('makes').textContent=can.length?`${metres} ${unit} of ${c.name} is enough for ${can.join(', or ')}.`:`${metres} ${unit} of ${c.name} is a good test piece.`;
+  $('sum').innerHTML=[['Price per metre',eur(c.price)],['Weight',kg.toFixed(1)+' kg'],['Time on the loom',`${days} ${days===1?'day':'days'}`]].map(([a,b])=>`<div><dt>${a}</dt><dd class="fig">${b}</dd></div>`).join('');
+  $('total').textContent=eur(c.price*metres);unroll();
+}
+
+/* The name in cloth. Each letter ends in the warp threads that made it. */
+function name(){
+  const c=drafted(picked),cv=$('name'),W=innerWidth,probe=document.createElement('canvas').getContext('2d');probe.font='800 100px "Rethink Sans"';probe.letterSpacing='-5px';
+  const m=probe.measureText('Four Shaft'),px=100*(W*.955)/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft),top=px*.16,base=top+px*.75,H=base+px*.26;cv.style.height=H+'px';
+  cv.getContext('2d',{willReadFrequently:true});const g=size(cv,W,H);g.setTransform(1,0,0,1,0,0);g.font=`800 ${px*dpr}px "Rethink Sans"`;g.letterSpacing=`${-.05*px*dpr}px`;g.fillStyle=cloth(g,c,W<620?3:5);
+  const x=W*.0225*dpr+m.actualBoundingBoxLeft*px/100*dpr;g.lineJoin='round';g.lineWidth=px*.028*dpr;g.strokeStyle=getComputedStyle($('theme')).color;g.strokeText('Four Shaft',x,base*dpr);g.fillText('Four Shaft',x,base*dpr);
+  const w=g.canvas.width,s=Math.round((W<620?3:5)*dpr),y=Math.round((base-3)*dpr),row=g.getImageData(0,y,w,1).data;
+  for(let i=0;i*s<w;i++){const cx=i*s+(s>>1);if(row[cx*4+3]>128)thread(g,i*s+s*.2,y,s*.6,(px*(.13+.1*rnd(i)))*dpr,at(c.warp,i),true)}
+}
+
+function weaveAll(){layout();field();blocks();grid();unroll();selvedge();name();wake()}
+function setCloth(c){
+  picked=c;const r=document.documentElement.style;r.setProperty('--deep',c.deep);r.setProperty('--tint',c.tint);
+  document.querySelectorAll('[data-cloth]').forEach(b=>{const on=b.dataset.cloth===c.name;b.setAttribute('aria-pressed',on);const e=b.querySelector('em');if(e)e.textContent=on?'On this page':'Choose'});
+  order();layout();field();grid();selvedge();name();wake();
+}
+$('tags').innerHTML=cloths.map(c=>`<button type="button" class="tag" data-cloth="${c.name}"><b>${c.name}</b><span>${eur(c.price)} a metre</span></button>`).join('');
+$('blocks').innerHTML=cloths.map(c=>`<button type="button" class="block" data-cloth="${c.name}" style="--t:${c.tint};--d:${c.deep}"><canvas></canvas><b>${c.name}</b><span>${c.kind}, ${c.gsm} g/m². For ${c.use}.</span><span class="fig">${eur(c.price)} a metre</span><em></em></button>`).join('');
+$('tape').insertAdjacentHTML('afterbegin',Array.from({length:12},(_,i)=>`<i aria-hidden="true" style="left:${(i+1)/12*100}%">${i+1}</i>`).join(''));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cloth]');if(b)setCloth(cloths.find(c=>c.name===b.dataset.cloth))});
+for(const[id,key]of[['threading','thread'],['treadling','treadle']]){
+  const paint=()=>$(id).innerHTML=['As woven',...Object.keys(ORDERS)].map(o=>`<button type="button" aria-pressed="${draft[key]===o}">${o}</button>`).join('');paint();
+  $(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;draft[key]=b.textContent;paint();[...$(id).children].find(x=>x.textContent===draft[key]).focus();weaveAll()};
+}
+
+$('row').oninput=e=>{pick=+e.target.value;grid()};
+const point=e=>{const r=$('grid').getBoundingClientRect(),j=Math.floor((e.clientY-r.top)/(r.width/29.5)-5);if(j>=0&&j<24&&j!==pick-1){pick=j+1;$('row').value=pick;grid()}};
+$('grid').onpointermove=point;$('grid').onpointerdown=point;
+$('len').oninput=e=>{metres=+e.target.value;order()};
+$('copy').onclick=async()=>{
+  const c=picked,redrawn=draft.thread==='As woven'&&draft.treadle==='As woven'?'':` Threading: ${draft.thread.toLowerCase()}. Treadling: ${draft.treadle.toLowerCase()}.`;
+  const text=`${c.name} (${c.kind.toLowerCase()}), ${metres} m at ${eur(c.price)} per metre. Total ${eur(c.price*metres)}.${redrawn}`;
+  try{await navigator.clipboard.writeText(text);$('note').textContent='Copied: '+text}catch{$('note').textContent='Copying is blocked here. Select this instead: '+text}
+};
+let lastW=0;new ResizeObserver(()=>{if(innerWidth===lastW)return;lastW=innerWidth;weaveAll()}).observe(document.body);
+document.fonts.load('800 20px "Rethink Sans"').then(()=>{layout();selvedge();name()});
+
+const meta=document.querySelector('meta[name="color-scheme"]'),dark=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>meta.content==='dark'||(meta.content!=='light'&&dark.matches);
+const themed=()=>{$('theme').textContent=isDark()?'Use light theme':'Use dark theme';grid();name()};
+$('theme').onclick=()=>{meta.content=isDark()?'light':'dark';try{localStorage.setItem('color-scheme',meta.content)}catch{}themed()};
+dark.onchange=themed;
+setCloth(picked);themed();
+</script>
+</body>
+</html>

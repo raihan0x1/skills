@@ -7,7 +7,10 @@ Run after implementation for polish, Design First, and Direct Code. Test the cur
 Run the probe below across every reachable route and tab on desktop (`1440x900`) and mobile (`390x844`) in light and dark. Record any unavailable state. Pass the printed expression directly to `page.evaluate(probe)` or equivalent and await the promise it returns (raw CDP needs `awaitPromise: true`), then inspect `issues`, `reviews`, and `pass`. Repeat on open controls.
 
 ```bash
-# Print the ready-to-eval browser IIFE (pass to Playwright page.evaluate(), CDP, or `orca eval`):
+# One command for a static page or a route that needs no login:
+node <skill-dir>/scripts/page-check.mjs <page.html | http://localhost:PORT/route>
+
+# Signed-in routes and open controls: print the browser IIFE (Playwright page.evaluate(), CDP, or `orca eval`):
 node <skill-dir>/scripts/dom-audit.mjs --print
 ```
 

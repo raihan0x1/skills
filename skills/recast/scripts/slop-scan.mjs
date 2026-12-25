@@ -383,8 +383,10 @@ function scanSource(content, rel) {
 }
 
 export function scanDir(targetDir) {
-  const root = resolve(targetDir);
-  const files = walk(root, root);
+  const target = resolve(targetDir);
+  const isFile = statSync(target).isFile();
+  const root = isFile ? dirname(target) : target;
+  const files = isFile ? [{ full: target, rel: basename(target) }] : walk(root, root);
   const fileSet = new Set(files.map((f) => f.rel));
 
   const counts = {};
@@ -780,7 +782,7 @@ function main() {
   const args = process.argv.slice(2);
   if (args.includes('--self-test')) return selfTest();
   if (!args.length || args[0].startsWith('-')) {
-    console.error('Usage: node slop-scan.mjs <ui-dir> [--before [snap.json|auto]] [--kept [snap.json|auto]] [--allow-dir-mismatch] [--json] | --self-test');
+    console.error('Usage: node slop-scan.mjs <ui-dir | file> [--before [snap.json|auto]] [--kept [snap.json|auto]] [--allow-dir-mismatch] [--json] | --self-test');
     process.exit(2);
   }
   const target = args[0];
