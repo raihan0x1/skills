@@ -54,18 +54,21 @@ test('codebase-map extracts multi-language symbols, prioritizes shared dirs, and
 
     writeFileSync(join(dir, 'src/utils/format.ts'), 'export function formatMoney(n: number) { return String(n); }\nexport const CURRENCY = "IDR";\n');
     writeFileSync(join(dir, 'src/features/orders.py'), 'def create_order(items):\n    pass\nclass OrderRepo:\n    pass\n');
-    writeFileSync(join(dir, 'src/features/engine.rs'), 'pub fn compute_total() {}\npub struct Cart {}\n');
+    writeFileSync(join(dir, 'src/features/engine.rs'), 'pub fn compute_total() {}\npub struct Cart {}\npub(crate) fn internal_helper() {}\n');
+    mkdirSync(join(dir, '.recast/mockups'), { recursive: true });
+    writeFileSync(join(dir, '.recast/mockups/preview.js'), 'export function shouldSkipRecastMockup() {}\n');
     writeFileSync(join(dir, 'node_modules/pkg/index.js'), 'export function shouldSkipVendor() {}\n');
     writeFileSync(join(dir, 'tests/order.test.ts'), 'export function shouldSkipTest() {}\n');
 
     const map = buildCodebaseMap(dir);
     assert.match(map, /src\/utils\/: formatMoney, CURRENCY/);
     const featLine = map.split('\n').find((l) => l.startsWith('src/features/:')) || '';
-    for (const sym of ['create_order', 'OrderRepo', 'compute_total', 'Cart']) {
+    for (const sym of ['create_order', 'OrderRepo', 'compute_total', 'Cart', 'internal_helper']) {
       assert.match(featLine, new RegExp(`\\b${sym}\\b`), `Expected ${sym} in "${featLine}"`);
     }
     assert.doesNotMatch(map, /shouldSkipVendor/);
     assert.doesNotMatch(map, /shouldSkipTest/);
+    assert.doesNotMatch(map, /shouldSkipRecastMockup/);
     assert.ok(map.indexOf('src/utils/') < map.indexOf('src/features/'), 'shared dir should appear before feature dir');
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -314,6 +317,33 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
     assert.equal(existsSync(join(fakeHome, '.agents/skills/ardia/SKILL.md')), true, 'External Tool Skill ardia must stay untouched');
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases and setup-hanster enforces legacy takeover', () => {
+  const agyTargetFile = runHook('hooks/guard-secrets.mjs', {
+    conversationId: 'c2',
+    cwd: REPO_ROOT,
+    toolCall: { name: 'edit_file', args: { TargetFile: '/app/.env.production' } },
+  });
+  assert.equal(agyTargetFile.decision, 'deny');
+
+  const agyAbsPath = runHook('hooks/guard-secrets.mjs', {
+    conversationId: 'c3',
+    cwd: REPO_ROOT,
+    toolCall: { name: 'view_file', args: { AbsolutePath: '/Users/dev/.ssh/id_rsa' } },
+  });
+  assert.equal(agyAbsPath.decision, 'deny');
+
+  const setupSkill = readFileSync(join(REPO_ROOT, 'skills/setup-hanster/SKILL.md'), 'utf8');
+  for (const required of [
+    'docs/agents/{domain,issue-tracker,triage-labels}.md',
+    '.impeccable/',
+    'skills-lock.json',
+    '~/.hanster-backups/setup-hanster/',
+    'Stop Point',
+  ]) {
+    assert.ok(setupSkill.includes(required), `setup-hanster/SKILL.md missing takeover contract phrase: ${required}`);
   }
 });
 

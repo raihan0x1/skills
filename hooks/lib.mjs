@@ -27,7 +27,14 @@ export function parseEvent(payload) {
       isAntigravity: true,
       toolName: String(tc.name || ''),
       command: typeof args.CommandLine === 'string' ? args.CommandLine : '',
-      filePath: typeof args.Path === 'string' ? args.Path : '',
+      filePath:
+        typeof args.Path === 'string'
+          ? args.Path
+          : typeof args.AbsolutePath === 'string'
+            ? args.AbsolutePath
+            : typeof args.TargetFile === 'string'
+              ? args.TargetFile
+              : '',
       cwd:
         typeof payload.cwd === 'string' && payload.cwd
           ? payload.cwd

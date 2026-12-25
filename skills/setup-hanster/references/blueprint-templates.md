@@ -83,3 +83,16 @@ Record only **verified facts** read from the repository (never invent fonts or c
 - **CLI / Tool:** `<gh | glab | orca linear | local markdown>`
 - **Ticket rules:** <labels, branch naming, PR merge rule>
 ```
+
+## Legacy Takeover Mapping
+
+When auditing an existing repository, classify every found artifact cleanly before asking the user:
+
+| Legacy Footprint | Default Action (after user approval) | Hanster Replacement |
+|---|---|---|
+| `docs/agents/{domain,issue-tracker,triage-labels}.md` + `## Agent skills` block | Backup & remove 3 boilerplate files; strip old block from `AGENTS.md` | Single compact `docs/agents/tracker.md` (if tracker is used) + direct pointer to `GLOSSARY.md` / `docs/adr/` once populated |
+| `.impeccable/` directory + `<!-- impeccable:design-map -->` / `design-full.md` pointers | Absorb any unique color/font/rule tokens into `DESIGN.md`, backup & remove `.impeccable/` | Clean `DESIGN.md` anchored for `recast` |
+| `skills-lock.json`, project-local `.agents/skills/*`, `.claude/skills/*` | Backup & remove (third-party local skills conflict with Hanster Suite) | Global Hanster Suite skills (no per-repo vendor copies) |
+| Project `.opencode/opencode.json` loading `@dietrichgebert/ponytail` or old plugins | Backup & strip superseded plugin entries (or remove file if empty) | Global OpenCode config (`0x1-memory`, `rtk`, Hanster) |
+| Duplicated `CLAUDE.md` + `AGENTS.md` (not external symlink) | Merge unique project rules into `AGENTS.md`; replace `CLAUDE.md` with `@AGENTS.md` | Single source of truth in `AGENTS.md` |
+| Real project knowledge (`CODING_STANDARDS.md`, `GLOSSARY.md`, custom domain docs like `architecture-gotchas.md`, `dsh-theming.md`, `DESIGN.md` rules) | Ask explicitly: **Migrate & keep (default)** or **Rewrite fresh** | Integrated into Hanster Blueprint pointers |
