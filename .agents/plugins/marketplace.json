@@ -1,0 +1,21 @@
+{
+  "name": "hanster-skills",
+  "interface": {
+    "displayName": "Hanster Skills"
+  },
+  "plugins": [
+    {
+      "name": "hanster-skills",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/raihan0x1/hanster.git",
+        "ref": "main"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

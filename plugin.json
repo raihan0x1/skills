@@ -1,0 +1,12 @@
+{
+  "name": "hanster-skills",
+  "version": "1.1.0",
+  "description": "Self-contained engineering skill suite turning vibe coding into disciplined software craft across Plan, Design, Build, Test, Deploy, and Maintain.",
+  "logo": "docs/skills.svg",
+  "author": {
+    "name": "Raihan (raihan0x1)",
+    "url": "https://github.com/raihan0x1"
+  },
+  "homepage": "https://github.com/raihan0x1/hanster",
+  "repository": "https://github.com/raihan0x1/hanster"
+}

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Repro"
+  short_description: "Evidence-first debugging (red loop first, attack-the-premise) and vetted performance benchmarking."

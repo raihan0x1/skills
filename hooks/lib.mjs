@@ -1,0 +1,99 @@
+// Shared dual-protocol I/O helper for Hanster Suite hooks (Claude Code / Codex + Antigravity).
+// Fail-open on malformed stdin or internal error so a hook defect never bricks unrelated work.
+import { readFileSync } from 'node:fs';
+
+export function readHookPayload() {
+  try {
+    const raw = readFileSync(0, 'utf8').trim();
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function parseEvent(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const isAntigravity =
+    'toolCall' in payload ||
+    'workspacePaths' in payload ||
+    'conversationId' in payload ||
+    'artifactDirectoryPath' in payload;
+
+  if (isAntigravity) {
+    const tc = payload.toolCall || {};
+    const args = tc.args || {};
+    return {
+      isAntigravity: true,
+      toolName: String(tc.name || ''),
+      command: typeof args.CommandLine === 'string' ? args.CommandLine : '',
+      filePath: typeof args.Path === 'string' ? args.Path : '',
+      cwd:
+        typeof payload.cwd === 'string' && payload.cwd
+          ? payload.cwd
+          : Array.isArray(payload.workspacePaths) && payload.workspacePaths[0]
+            ? String(payload.workspacePaths[0])
+            : process.cwd(),
+    };
+  }
+
+  const input = payload.tool_input || {};
+  return {
+    isAntigravity: false,
+    toolName: String(payload.tool_name || ''),
+    command: typeof input.command === 'string' ? input.command : '',
+    filePath: typeof input.file_path === 'string' ? input.file_path : '',
+    cwd: typeof payload.cwd === 'string' && payload.cwd ? payload.cwd : process.cwd(),
+  };
+}
+
+export function isShellTool(toolName) {
+  return /^(Bash|run_command)$/i.test(toolName);
+}
+
+export function isFileTool(toolName) {
+  return /^(Read|Write|Edit|MultiEdit|read_file|write_file|edit_file|view_file)$/i.test(toolName);
+}
+
+export function emitDeny(isAntigravity, reason) {
+  if (isAntigravity) {
+    process.stdout.write(`${JSON.stringify({ decision: 'deny', reason })}\n`);
+    return;
+  }
+  process.stdout.write(
+    `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: reason,
+      },
+    })}\n`
+  );
+}
+
+export function emitAllow() {
+  process.stdout.write('{}\n');
+}
+
+export function emitSessionContext(isAntigravity, text) {
+  if (!text) {
+    process.stdout.write('{}\n');
+    return;
+  }
+  if (isAntigravity) {
+    process.stdout.write(
+      `${JSON.stringify({
+        injectSteps: [{ systemMessage: { systemMessage: text } }],
+      })}\n`
+    );
+    return;
+  }
+  process.stdout.write(
+    `${JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'SessionStart',
+        additionalContext: text,
+      },
+    })}\n`
+  );
+}

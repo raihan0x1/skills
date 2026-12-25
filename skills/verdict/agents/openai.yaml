@@ -1,0 +1,3 @@
+interface:
+  display_name: "Verdict"
+  short_description: "Independent 6-dimension + spec code review with blast-radius proof and diff security checks."

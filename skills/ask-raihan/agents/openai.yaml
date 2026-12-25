@@ -1,6 +1,0 @@
-interface:
-  display_name: "Ask Raihan"
-  short_description: "Choose, check, audit and update your installed skills."
-
-policy:
-  allow_implicit_invocation: false

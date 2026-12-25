@@ -5,15 +5,17 @@
 The MIT License in [`LICENSE`](./LICENSE) (`Copyright (c) 2026 Raihan (raihan0x1)`) applies **only to original code, scripts, tests, and documentation authored by Raihan for `recast`**, including commercial use, modification, and redistribution:
 
 - Original files authored by Raihan under `skills/recast/`:
-  - `SKILL.md` and `references/{audit-and-direction,creative-synthesis,design-before-code,senior-craft-recipes,stateful-qa-critic}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
-  - `scripts/{slop-scan,dom-audit,privacy-gate,preview}.mjs` *(original zero-dependency Node scripts)*
+  - `SKILL.md` and `references/{audit-and-direction,creative-synthesis,design-before-code,persuade-pages,senior-craft-recipes,stateful-qa-critic}.md` *(original prose and structure only — excluding third-party adapted portions governed by Sections 2–4 below)*
+  - `scripts/{slop-scan,dom-audit,page-check,privacy-gate,preview}.mjs` *(original zero-dependency Node scripts)*
+  - `examples/{pilot-desk,four-shaft,tuk}.html` *(original example pages; the bundled fonts are excluded, see below)*
 - Recast-dedicated test, CI, and constraint artifacts in this repository:
   - `scripts/check-recast.mjs`, `scripts/test-recast-core.mjs`, `scripts/test-recast-flow.mjs`, `.github/workflows/recast.yml`
   - Only the `# Recast pagination` section of `CONSTRAINTS.md` (authored for Recast pagination checks; excluding any general or non-Recast repository constraints)
 
 **Explicitly excluded from `skills/recast/LICENSE`:**
 - Repository-level files such as `AGENTS.md` and general non-Recast sections of `README.md`.
-- Other skills and unrelated files in `raihan0x1/skills` (including `skills/ask-raihan/` and `scripts/{check-drift,test-ask-raihan,test-curation,test-maintenance}.mjs`, which are separately licensed under [`skills/ask-raihan/LICENSE`](../ask-raihan/LICENSE)).
+- Other skills and unrelated files in `raihan0x1/hanster` (including `skills/ask-hanster/`, `skills/setup-hanster/`, `rules/`, `hooks/`, and `scripts/{codebase-map,install,check-suite,test-hanster}.mjs`, which are separately licensed under [`skills/ask-hanster/NOTICE.md`](../ask-hanster/NOTICE.md)).
+- Font files in `examples/fonts/`, unmodified and under the SIL Open Font License 1.1: Archivo ([`OFL-Archivo.txt`](./examples/fonts/OFL-Archivo.txt)), Rethink Sans ([`OFL-Rethink-Sans.txt`](./examples/fonts/OFL-Rethink-Sans.txt)), Syne ([`OFL-Syne.txt`](./examples/fonts/OFL-Syne.txt)), Figtree ([`OFL-Figtree.txt`](./examples/fonts/OFL-Figtree.txt)).
 - Third-party adapted portions listed in Sections 2–4 below, which retain their original licenses.
 - External third-party skill repositories referenced in documentation or installed separately via a skills CLI.
 

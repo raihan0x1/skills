@@ -1,0 +1,22 @@
+{
+  "name": "hanster-skills",
+  "version": "1.1.0",
+  "description": "Self-contained engineering skill suite turning vibe coding into disciplined software craft across Plan, Design, Build, Test, Deploy, and Maintain.",
+  "author": {
+    "name": "Raihan (raihan0x1)",
+    "url": "https://github.com/raihan0x1"
+  },
+  "homepage": "https://github.com/raihan0x1/hanster",
+  "repository": "https://github.com/raihan0x1/hanster",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./hooks/claude-codex-hooks.json",
+  "interface": {
+    "displayName": "Hanster Skills",
+    "shortDescription": "Self-contained engineering skill suite across the 6-stage lifecycle",
+    "developerName": "Raihan (raihan0x1)",
+    "category": "Productivity",
+    "capabilities": ["Instructions", "Lifecycle hooks"],
+    "websiteURL": "https://github.com/raihan0x1/hanster"
+  }
+}

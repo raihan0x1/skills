@@ -1,0 +1,38 @@
+{
+  "hanster-suite": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/session-context.mjs",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|write_file|edit_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/guard-secrets.mjs",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/guard-delete-outside.mjs",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" node ./hooks/guard-protected-push.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

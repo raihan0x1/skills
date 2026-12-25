@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ask Hanster"
+  short_description: "Front-desk mentor and workflow runner for the Hanster Suite."
+policy:
+  allow_implicit_invocation: false

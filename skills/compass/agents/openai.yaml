@@ -1,0 +1,5 @@
+interface:
+  display_name: "Compass"
+  short_description: "Reframe ideas, run frontier decision interviews, and update GLOSSARY.md and ADRs inline."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "hanster-skills",
+  "description": "Self-contained engineering skill suite for coding agents (Ask Hanster, Setup Hanster, Recast, and upcoming craft skills).",
+  "owner": {
+    "name": "Raihan (raihan0x1)",
+    "url": "https://github.com/raihan0x1"
+  },
+  "plugins": [
+    {
+      "name": "hanster-skills",
+      "description": "Self-contained engineering skill suite and safety guardrails across the 6-stage SDLC.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

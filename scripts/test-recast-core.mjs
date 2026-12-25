@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,19 +78,21 @@ export async function runRecastCoreTests() {
   assert.match(noticeDoc, /Copyright 2025 Paul Bakaus/);
   assert.match(noticeDoc, /Copyright \(c\) 2026 Emil Kowalski/);
   assert.match(noticeDoc, /Copyright \(c\) 2026 Damola Akinleye/);
-  assert.match(noticeDoc, /skills\/ask-raihan\//);
+  assert.match(noticeDoc, /skills\/ask-hanster\//);
   assert.match(guide('LICENSES/Apache-2\.0.txt'), /Apache License\s+Version 2\.0, January 2004/);
 
   // Coherence check: zero dangling references to removed vault or held-back files across active docs
   const activeDocs = [
     'README.md',
-    'skills/ask-raihan/SKILL.md',
-    'skills/ask-raihan/references/examples.md',
+    'skills/ask-hanster/SKILL.md',
+    'skills/ask-hanster/references/suite-map.md',
+    'skills/setup-hanster/SKILL.md',
     'skills/recast/SKILL.md',
     'skills/recast/NOTICE.md',
     'skills/recast/references/audit-and-direction.md',
     'skills/recast/references/creative-synthesis.md',
     'skills/recast/references/design-before-code.md',
+    'skills/recast/references/persuade-pages.md',
     'skills/recast/references/senior-craft-recipes.md',
     'skills/recast/references/stateful-qa-critic.md',
   ];
@@ -167,6 +169,19 @@ export async function runRecastCoreTests() {
   assert.match(qa, /Native OS menus can be absent from DOM and page captures/);
   assert.match(qa, /4-Pillar Validation/i);
   assert.match(qa, /anti-drift fidelity/i);
+  // Shipped examples: reachable from the skill, credited, and offline
+  assert.match(guide('SKILL.md'), /references\/persuade-pages\.md/);
+  assert.match(guide('references/persuade-pages.md'), /examples\/tuk\.html/);
+  for (const file of ['SKILL.md', 'references/persuade-pages.md', 'references/stateful-qa-critic.md']) assert.match(guide(file), /scripts\/page-check\.mjs/);
+  const examples = join(ROOT, 'skills/recast/examples');
+  const credited = noticeDoc.match(/examples\/\{([^}]+)\}\.html/)[1].split(',').sort();
+  assert.deepEqual(readdirSync(examples).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)).sort(), credited, 'NOTICE.md must list every example');
+  for (const name of credited) {
+    const html = guide(`examples/${name}.html`);
+    assert.doesNotMatch(html, /(?:src|href)\s*=\s*["']?(?:https?:)?\/\/|url\(\s*["']?(?:https?:)?\/\/|@import/i, `${name}.html must work offline`);
+    for (const [, font] of html.matchAll(/url\(["']?(fonts\/[^"')]+)/g)) assert.ok(existsSync(join(examples, font)), `${name}.html: missing ${font}`);
+  }
+  for (const font of readdirSync(join(examples, 'fonts')).filter((f) => f.startsWith('OFL-'))) assert.ok(noticeDoc.includes(font), `NOTICE.md must credit ${font}`);
   console.log('[guidance, licensing & coherence] OK');
 
   // 3. Cross-file slop-scan undefined CSS custom property test + privacy-gate CLI test
@@ -176,6 +191,8 @@ export async function runRecastCoreTests() {
     mkdirSync(uiDir, { recursive: true });
     writeFileSync(join(uiDir, 'tokens.css'), ':root { --bg: #111; --ink: #eee; }\n');
     writeFileSync(join(uiDir, 'card.css'), '.card { background: var(--bg); color: var(--ink); border: 1px solid var(--border-subtle); gap: var(--opt, 8px); }\n');
+    const oneFile = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), join(uiDir, 'card.css'), '--json'));
+    assert.equal(oneFile.ui_file_count, 1, 'slop-scan must accept one file and leave its neighbours alone');
     const scanOut = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), uiDir, '--json'));
     assert.deepEqual(scanOut.undefined_css_vars, ['--border-subtle']);
     assert.equal(scanOut.frontend_ux_lint_counts['undefined-css-var'], 1);

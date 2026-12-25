@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 160" width="900" height="160" role="img" aria-labelledby="title desc">
-  <title id="title">raihan0x1/skills</title>
+  <title id="title">raihan0x1/hanster</title>
   <desc id="desc">Three choices lead to a selected skill beside a browser with a focused dropdown.</desc>
   <defs>
     <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
@@ -8,7 +8,7 @@
   </defs>
   <rect width="900" height="160" rx="14" fill="#101d2b"/>
   <path fill="url(#dots)" d="M496 0h388v160H496z"/>
-  <text x="36" y="95" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" font-weight="700" font-size="48" letter-spacing="-2">raihan<tspan fill="#64e8c0">0x1</tspan><tspan fill="#8fa8c1">/</tspan>skills</text>
+  <text x="36" y="95" fill="#f0f6fc" font-family="ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" font-weight="700" font-size="48" letter-spacing="-2">raihan<tspan fill="#64e8c0">0x1</tspan><tspan fill="#8fa8c1">/</tspan>hanster</text>
   <g fill="none" stroke="#728da6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M540 43h21c23 0 14 37 37 37m-58 37h21c23 0 14-37 37-37"/>
     <g fill="#192c40">

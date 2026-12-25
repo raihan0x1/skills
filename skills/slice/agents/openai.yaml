@@ -1,0 +1,5 @@
+interface:
+  display_name: "Slice"
+  short_description: "Synthesize seam-first specs and cut work into vertical tracer-bullet slices with blocking order."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Forge"
+  short_description: "Vertical-slice builder combining smallest-complete-change discipline and agreed-seam TDD."

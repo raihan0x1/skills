@@ -11,5 +11,6 @@ jobs:
           persist-credentials: false
       - run: npm install --no-save --ignore-scripts playwright@1.66.1
       - run: ./node_modules/.bin/playwright install --only-shell chromium
-      - run: node scripts/test-ask-raihan.mjs
+      - run: node scripts/check-suite.mjs
+      - run: node scripts/test-hanster.mjs
       - run: node scripts/check-recast.mjs

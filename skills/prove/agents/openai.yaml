@@ -1,0 +1,3 @@
+interface:
+  display_name: "Prove"
+  short_description: "Real-artifact verification gate, diff test-gap checks, and project verify-<app> harness builder."

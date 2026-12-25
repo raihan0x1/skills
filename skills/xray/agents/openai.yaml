@@ -1,0 +1,3 @@
+interface:
+  display_name: "Xray"
+  short_description: "Read-only code walkthrough, git history, primary-source research, and plain progressive explanations."
