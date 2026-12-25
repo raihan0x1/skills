@@ -9,14 +9,16 @@ const SENSITIVE_BASENAMES = [
   /^\.env(\..+)?$/i,
   /^id_(rsa|ed25519|ecdsa|dsa)$/i,
   /^credentials\.json$/i,
+  /^service[-_]?account.*\.json$/i,
   /^\.netrc$/i,
   /^\.npmrc$/i,
+  /^\.pypirc$/i,
   /\.(pem|p12|pfx|key)$/i,
 ];
 const SENSITIVE_PATHS = [
-  /(^|\/)\.ssh\/[^/\s]+/i,
+  /(^|\/)\.ssh(\/|$)/i,
   /(^|\/)\.aws\/credentials\b/i,
-  /(^|\/)\.gnupg\//i,
+  /(^|\/)\.gnupg(\/|$)/i,
 ];
 
 export function isSensitiveFilePath(rawPath) {
@@ -31,7 +33,8 @@ export function isSensitiveFilePath(rawPath) {
 }
 
 const READ_COMMAND_RE =
-  /\b(cat|head|tail|less|more|bat|sed|awk|grep|rg|strings|xxd|base64|cp|scp|curl|pbcopy|xclip|source|\.)\b/;
+  /\b(cat|head|tail|less|more|bat|sed|awk|grep|rg|strings|xxd|base64|cp|scp|curl|tar|zip|rsync|pbcopy|xclip|source|\.)\b/;
+const KEYCHAIN_DUMP_RE = /\bsecurity\s+find-(?:generic|internet)-password\b[\s\S]*?(?:\s-w\b|-w\s)/;
 const TOKEN_RE = /(?:'[^']*'|"[^"]*"|[^\s|;&()<>`]+)/g;
 const SAFE_METADATA_ONLY_RE = /^\s*(ls|stat|test|\[)\b/;
 
@@ -42,14 +45,17 @@ export function checkSecretsEvent(ev) {
   }
   if (isShellTool(ev.toolName) && ev.command) {
     const cmd = ev.command.trim();
+    if (KEYCHAIN_DUMP_RE.test(cmd)) {
+      return 'Blocked by Hanster guard-secrets: dumping raw macOS Keychain passwords via "security ... -w" is denied.';
+    }
     if (SAFE_METADATA_ONLY_RE.test(cmd) && !/[|;&`]/.test(cmd)) return null;
     if (!READ_COMMAND_RE.test(cmd) && !/<[\s]*[^\s]/.test(cmd) && !/\b(python|python3|node|ruby|perl)\b/.test(cmd)) {
       return null;
     }
     const tokens = cmd.match(TOKEN_RE) || [];
     for (const tok of tokens) {
-      // Also inspect quoted sub-fragments so inline scripts like `python3 -c "open('.env')"` cannot bypass tokenization.
-      const subParts = tok.split(/['"()\[\],`]+/).filter(Boolean);
+      // Also split quoted strings on whitespace and punctuation so `bash -c "cat .env"` and `python3 -c "open('.env')"` cannot bypass tokenization.
+      const subParts = tok.split(/[\s'"()\[\],`]+/).filter(Boolean);
       for (const part of [tok, ...subParts]) {
         const stripped = part.replace(/^<+/, '').replace(/^[^=]+=/, '');
         if (isSensitiveFilePath(stripped)) {

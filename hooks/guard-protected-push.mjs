@@ -2,7 +2,7 @@
 // PreToolUse guardrail: blocks force-pushes and direct pushes to main/master unless explicitly opted in.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { emitAllow, emitDeny, isShellTool, parseEvent, readHookPayload } from './lib.mjs';
+import { emitAllow, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
 
 const PROTECTED_BRANCHES = new Set(['main', 'master']);
 
@@ -19,19 +19,23 @@ function currentBranch(cwd) {
   }
 }
 
-function splitSegments(command) {
-  return command.split(/(?:&&|\|\||;|\n)/).map((s) => s.trim()).filter(Boolean);
-}
+export function checkProtectedPushEvent(ev, env = process.env, depth = 0) {
+  if (!ev || !isShellTool(ev.toolName) || !ev.command || depth > 2) return null;
 
-export function checkProtectedPushEvent(ev, env = process.env) {
-  if (!ev || !isShellTool(ev.toolName) || !ev.command) return null;
-
-  for (const seg of splitSegments(ev.command)) {
+  for (const seg of splitShellSegments(ev.command)) {
     const rawTokens = seg.match(/'[^']*'|"[^"]*"|\S+/g) || [];
     let start = 0;
     while (start < rawTokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rawTokens[start])) start++;
     const tokens = rawTokens.slice(start);
-    if (!tokens.length || tokens[0] !== 'git') continue;
+    if (!tokens.length) continue;
+
+    if (/^(sh|bash|zsh)$/.test(tokens[0]) && tokens[1] === '-c' && tokens[2]) {
+      const inner = tokens[2].replace(/^['"]|['"]$/g, '');
+      const nested = checkProtectedPushEvent({ ...ev, command: inner }, env, depth + 1);
+      if (nested) return nested;
+      continue;
+    }
+    if (tokens[0] !== 'git') continue;
 
     let gitCwd = ev.cwd || process.cwd();
     let idx = 1;
@@ -42,8 +46,16 @@ export function checkProtectedPushEvent(ev, env = process.env) {
     if (tokens[idx] !== 'push') continue;
 
     const rest = tokens.slice(idx + 1).map((t) => t.replace(/^['"]|['"]$/g, ''));
+    if (rest.some((t) => t === '--dry-run' || t === '-n')) continue;
+
     const hasForce = rest.some(
-      (t) => t === '-f' || t === '--force' || t === '--force-with-lease' || t.startsWith('--force-with-lease=') || t.startsWith('+')
+      (t) =>
+        t === '-f' ||
+        t === '--force' ||
+        t === '--mirror' ||
+        t === '--force-with-lease' ||
+        t.startsWith('--force-with-lease=') ||
+        t.startsWith('+')
     );
     if (hasForce && env.HANSTER_ALLOW_FORCE_PUSH !== '1') {
       return 'Blocked by Hanster guard-protected-push: force-push requires explicit user confirmation (Stop Point).';

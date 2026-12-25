@@ -2,7 +2,7 @@
 // PreToolUse guardrail: blocks rm, find -delete, and git clean aimed outside the active workspace (or at ~ / /).
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, normalize, relative, resolve } from 'node:path';
-import { emitAllow, emitDeny, isShellTool, parseEvent, readHookPayload } from './lib.mjs';
+import { emitAllow, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments } from './lib.mjs';
 
 const HOME = resolve(homedir());
 const TMP_ROOTS = [...new Set([resolve('/tmp'), resolve('/private/tmp'), resolve(tmpdir())])];
@@ -30,10 +30,6 @@ function expandTarget(raw, baseDir) {
   return normalize(isAbsolute(token) ? token : resolve(baseDir, token));
 }
 
-function splitSegments(command) {
-  return command.split(/(?:&&|\|\||;|\n)/).map((s) => s.trim()).filter(Boolean);
-}
-
 function tokenize(segment) {
   const out = [];
   const re = /'([^']*)'|"([^"]*)"|(\S+)/g;
@@ -43,17 +39,23 @@ function tokenize(segment) {
   return out;
 }
 
-export function checkDeleteOutsideEvent(ev) {
-  if (!ev || !isShellTool(ev.toolName) || !ev.command) return null;
+export function checkDeleteOutsideEvent(ev, depth = 0) {
+  if (!ev || !isShellTool(ev.toolName) || !ev.command || depth > 2) return null;
   const workspace = resolve(ev.cwd || process.cwd());
   let currentDir = workspace;
 
-  for (const seg of splitSegments(ev.command)) {
+  for (const seg of splitShellSegments(ev.command)) {
     const rawTokens = tokenize(seg);
     let start = 0;
     while (start < rawTokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(rawTokens[start])) start++;
     const tokens = rawTokens.slice(start);
     if (!tokens.length) continue;
+
+    if (/^(sh|bash|zsh)$/.test(tokens[0]) && tokens[1] === '-c' && tokens[2]) {
+      const nested = checkDeleteOutsideEvent({ ...ev, command: tokens[2], cwd: currentDir }, depth + 1);
+      if (nested) return nested;
+      continue;
+    }
 
     // Track `cd <dir>` inside chained commands so subsequent relative deletes resolve accurately.
     if (tokens[0] === 'cd' && tokens[1]) {
@@ -103,6 +105,22 @@ export function checkDeleteOutsideEvent(ev) {
       if (tokens[idx] === 'clean' && tokens.slice(idx + 1).some((t) => /^-[a-z]*f|--force/.test(t))) {
         if (gitDir !== workspace && !isInside(workspace, gitDir)) {
           return `Blocked by Hanster guard-delete-outside: "git clean" targets "${gitDir}", outside workspace "${workspace}".`;
+        }
+      }
+    }
+
+    // Catch inline script deletion calls (Python shutil.rmtree/os.remove/unlink, Node fs.rmSync/rmdirSync/unlinkSync).
+    if (/^(python|python3|node|ruby|perl)$/.test(tokens[0])) {
+      const callRe = /\b(?:rmtree|remove|unlink|rmSync|rmdirSync|unlinkSync|rm)\s*\(\s*(['"])([^'"]+)\1/g;
+      for (const m of seg.matchAll(callRe)) {
+        const raw = m[2];
+        const abs = expandTarget(raw, currentDir);
+        if (!abs) continue;
+        if (abs === '/' || abs === HOME || abs === workspace) {
+          return `Blocked by Hanster guard-delete-outside: inline script refuses to delete root/home/workspace path "${raw}".`;
+        }
+        if (!isInside(workspace, abs) && !isExplicitTempSubpath(raw, abs)) {
+          return `Blocked by Hanster guard-delete-outside: inline script delete targets "${abs}", outside workspace "${workspace}".`;
         }
       }
     }

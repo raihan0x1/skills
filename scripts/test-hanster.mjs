@@ -320,7 +320,7 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
   }
 });
 
-test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases and setup-hanster enforces legacy takeover', () => {
+test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases, Keychain dumps, service accounts, and .ssh archives', () => {
   const agyTargetFile = runHook('hooks/guard-secrets.mjs', {
     conversationId: 'c2',
     cwd: REPO_ROOT,
@@ -331,9 +331,70 @@ test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases and setu
   const agyAbsPath = runHook('hooks/guard-secrets.mjs', {
     conversationId: 'c3',
     cwd: REPO_ROOT,
-    toolCall: { name: 'view_file', args: { AbsolutePath: '/Users/dev/.ssh/id_rsa' } },
+    toolCall: { name: 'view_file', args: { AbsolutePath: '/opt/example/.ssh/id_rsa' } },
   });
   assert.equal(agyAbsPath.decision, 'deny');
+
+  const agyPypirc = runHook('hooks/guard-secrets.mjs', {
+    conversationId: 'c4',
+    cwd: REPO_ROOT,
+    toolCall: { name: 'read_file', args: { Path: '/opt/example/.pypirc' } },
+  });
+  assert.equal(agyPypirc.decision, 'deny');
+
+  for (const cmd of [
+    'security find-generic-password -s typesafe-api-key -w',
+    'cat ./secrets/service-account.json',
+    'tar czf /tmp/keys.tgz ~/.ssh',
+    'bash -c "cat .env"',
+  ]) {
+    const res = runHook('hooks/guard-secrets.mjs', {
+      cwd: REPO_ROOT,
+      tool_name: 'Bash',
+      tool_input: { command: cmd },
+    });
+    assert.equal(res.hookSpecificOutput?.permissionDecision, 'deny', `Expected deny for: ${cmd}`);
+  }
+
+  // All 4 hooks must fail-open cleanly ({}) on empty or malformed stdin
+  for (const hook of ['hooks/guard-secrets.mjs', 'hooks/guard-delete-outside.mjs', 'hooks/guard-protected-push.mjs', 'hooks/session-context.mjs']) {
+    for (const bad of ['', '{broken json', 'null']) {
+      assert.deepEqual(runHook(hook, bad), {}, `Expected {} fail-open for ${hook} on "${bad}"`);
+    }
+  }
+
+  for (const cmd of [
+    'python3 -c "import shutil; shutil.rmtree(\'/opt/outside/dir\')"',
+    'node -e "require(\'fs\').rmSync(\'/opt/outside/dir\',{recursive:true})"',
+    'bash -c "cd / && rm -rf opt"',
+  ]) {
+    const res = runHook('hooks/guard-delete-outside.mjs', {
+      cwd: REPO_ROOT,
+      tool_name: 'Bash',
+      tool_input: { command: cmd },
+    });
+    assert.equal(res.hookSpecificOutput?.permissionDecision, 'deny', `Expected deny for: ${cmd}`);
+  }
+
+  // Dry-run push to main must remain allowed; --mirror and sh -c force push must be blocked
+  const dryPush = runHook('hooks/guard-protected-push.mjs', {
+    cwd: REPO_ROOT,
+    tool_name: 'Bash',
+    tool_input: { command: 'git push --dry-run origin main' },
+  });
+  assert.deepEqual(dryPush, {});
+
+  for (const cmd of [
+    'git push --mirror origin',
+    'sh -c "git push --force origin feat"',
+  ]) {
+    const res = runHook('hooks/guard-protected-push.mjs', {
+      cwd: REPO_ROOT,
+      tool_name: 'Bash',
+      tool_input: { command: cmd },
+    });
+    assert.equal(res.hookSpecificOutput?.permissionDecision, 'deny', `Expected deny for: ${cmd}`);
+  }
 
   const setupSkill = readFileSync(join(REPO_ROOT, 'skills/setup-hanster/SKILL.md'), 'utf8');
   for (const required of [

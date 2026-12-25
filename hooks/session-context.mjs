@@ -8,10 +8,12 @@ const isCli = process.argv[1] && resolve(process.argv[1]) === resolve(import.met
 if (isCli) {
   try {
     const ev = parseEvent(readHookPayload());
-    const isAgy = ev ? ev.isAntigravity : false;
-    const cwd = ev ? ev.cwd : process.cwd();
-    const map = buildCodebaseMap(cwd);
-    emitSessionContext(isAgy, map);
+    if (!ev) {
+      process.stdout.write('{}\n');
+    } else {
+      const map = buildCodebaseMap(ev.cwd);
+      emitSessionContext(ev.isAntigravity, map);
+    }
   } catch {
     process.stdout.write('{}\n');
   }

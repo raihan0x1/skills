@@ -54,6 +54,55 @@ export function parseEvent(payload) {
   };
 }
 
+export function splitShellSegments(command) {
+  const segments = [];
+  let buf = '';
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i];
+    const next = command[i + 1];
+    if (escaped) {
+      buf += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && !inSingle) {
+      buf += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      inSingle = !inSingle;
+      buf += ch;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+      buf += ch;
+      continue;
+    }
+    if (!inSingle && !inDouble) {
+      if (ch === ';' || ch === '\n') {
+        if (buf.trim()) segments.push(buf.trim());
+        buf = '';
+        continue;
+      }
+      if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
+        if (buf.trim()) segments.push(buf.trim());
+        buf = '';
+        i++;
+        continue;
+      }
+    }
+    buf += ch;
+  }
+  if (buf.trim()) segments.push(buf.trim());
+  return segments;
+}
+
 export function isShellTool(toolName) {
   return /^(Bash|run_command)$/i.test(toolName);
 }
