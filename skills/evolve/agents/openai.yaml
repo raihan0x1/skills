@@ -1,0 +1,5 @@
+interface:
+  display_name: "Evolve"
+  short_description: "Convert recurring mistakes into structural gates (architecture, lint/hooks, tests, standards) and prune prose bloat."
+policy:
+  allow_implicit_invocation: false

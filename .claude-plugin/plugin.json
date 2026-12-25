@@ -1,6 +1,6 @@
 {
   "name": "hanster-skills",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Self-contained engineering skill suite turning vibe coding into disciplined software craft across Plan, Design, Build, Test, Deploy, and Maintain.",
   "author": {
     "name": "Raihan (raihan0x1)",
@@ -11,8 +11,12 @@
   "license": "MIT",
   "skills": [
     "./skills/ask-hanster",
+    "./skills/blueprint",
+    "./skills/checkup",
     "./skills/compass",
+    "./skills/evolve",
     "./skills/forge",
+    "./skills/launch",
     "./skills/prove",
     "./skills/recast",
     "./skills/repro",

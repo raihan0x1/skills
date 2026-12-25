@@ -37,9 +37,12 @@ Use this when the user wants work done now.
    - Plain question or 1-line tweak → handle directly with zero ceremony.
    - Codebase walkthrough, git history, or primary-source question → **`xray`**.
    - UI / UX audit, redesign, or polish → **`recast`**.
+   - Code architecture, module shape, or logic prototype → **`blueprint`**.
    - Bug or slowness → **`xray`** (read callers) → **`repro`** (red loop first, root cause, attack-the-premise) → **`prove`** + **`verdict`**.
-   - New feature or refactor → **`xray`** (understand code) → **`/compass`** (align decisions & domain docs) → **`/slice`** (if multi-session) → **`forge`** (or **`recast`** for UI) → **`prove`** + **`verdict`** → Deploy.
-   - "What is wrong with this repo?" → **Maintain (read-only audit)** → let the user pick one finding → enter **Plan**.
+   - New feature or refactor → **`xray`** (understand code) → **`/compass`** (align decisions & domain docs) → **`/slice`** (if multi-session) → **`blueprint`** / **`recast`** (when design is open) → **`forge`** → **`prove`** + **`verdict`** → **`/launch`**.
+   - "What is wrong with this repo?" → **`/checkup`** (read-only audit) → let the user pick one finding → enter **Plan**.
+   - Repeated mistakes or stale agent rules → **`/evolve`**.
+   - When touching TypeScript/React, Python, Postgres/Supabase, or Rust, also read the matching on-demand **Stack Guide** under `guides/`.
 2. **Mentor inline (1–3 sentences):** before starting, briefly explain *why* we begin at that stage and what failure it prevents, so the user builds engineering instinct without reading a lecture.
 3. **Start Step 1 immediately:**
    - If the matched **Worker Skill** is installed in this host, invoke or read and follow its `SKILL.md` directly.

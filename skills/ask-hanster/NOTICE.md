@@ -2,7 +2,7 @@
 
 ## 1. Scope of MIT License (Hanster Suite)
 
-Original skills, rules, hooks, scripts, tests, and documentation authored by Raihan (`raihan0x1`) for the Hanster Suite (`skills/{ask-hanster,setup-hanster,xray,compass,slice,forge,repro,prove,verdict}/`, `rules/`, `hooks/`, `scripts/{codebase-map,install,check-suite,test-hanster}.mjs`, `GLOSSARY.md`, and `docs/adr/`) are licensed under the MIT License (`Copyright (c) 2026 Raihan (raihan0x1)`).
+Original skills, rules, hooks, stack guides, scripts, tests, and documentation authored by Raihan (`raihan0x1`) for the Hanster Suite (`skills/{ask-hanster,setup-hanster,xray,compass,slice,blueprint,forge,repro,prove,verdict,launch,checkup,evolve}/`, `rules/`, `guides/`, `hooks/`, `scripts/{codebase-map,install,check-suite,test-hanster}.mjs`, `GLOSSARY.md`, and `docs/adr/`) are licensed under the MIT License (`Copyright (c) 2026 Raihan (raihan0x1)`).
 
 `skills/recast/` remains governed by its own scoped [`skills/recast/LICENSE`](../recast/LICENSE) and [`skills/recast/NOTICE.md`](../recast/NOTICE.md).
 

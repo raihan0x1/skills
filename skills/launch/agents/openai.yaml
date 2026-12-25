@@ -1,0 +1,5 @@
+interface:
+  display_name: "Launch"
+  short_description: "Visual-evidence PRs, review-loop babysitting, human-step wizards, and rollout/rollback release gates."
+policy:
+  allow_implicit_invocation: false

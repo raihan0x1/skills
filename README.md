@@ -4,20 +4,19 @@ A self-contained engineering skill suite for coding agents — built to turn vib
 
 - **[Ask Hanster](#ask-hanster)** (`/ask-hanster`) is the guided front-desk mentor and workflow runner across all 6 stages.
 - **[Setup Hanster](#setup-hanster)** (`/setup-hanster`) runs once per repository to detect its stack and prepare a tailored Project Blueprint.
-- **Daily Lifecycle Skills (Wave 2 shipped):** `xray`, `/compass`, `/slice`, `forge`, `repro`, `prove`, and `verdict`.
-- **[Recast](#recast)** (`recast`) audits UX defects, originates bespoke visual directions, builds offline HTML prototypes, and runs live browser QA.
+- **Full 6-Stage Craft Skills:** `xray`, `/compass`, `/slice`, `blueprint`, `recast`, `forge`, `repro`, `prove`, `verdict`, `/launch`, `/checkup`, and `/evolve`.
 
-### Shipped Suite Map (10 / 14 skills live)
+### Complete Suite Map (14 / 14 skills shipped)
 
-| Stage | Skills | Status |
+| Stage | Skills | Tier |
 | --- | --- | --- |
-| **Anytime** | `/ask-hanster`, `/setup-hanster` | Shipped |
-| **1. Plan** | `xray`, `/compass`, `/slice` | Shipped |
-| **2. Design** | `recast` *(UI)* · `blueprint` *(code — Wave 3)* | Partial |
-| **3. Build** | `forge`, `repro` | Shipped |
-| **4. Test** | `prove`, `verdict` | Shipped |
-| **5. Deploy** | `/launch` | Wave 3 |
-| **6. Maintain** | `/checkup`, `/evolve` | Wave 3 |
+| **Anytime** | `/ask-hanster`, `/setup-hanster` | 2 Orchestrators (0 standing tokens) |
+| **1. Plan** | `xray`, `/compass`, `/slice` | 1 Worker + 2 Orchestrators |
+| **2. Design** | `blueprint` *(code)*, `recast` *(UI)* | 2 Workers |
+| **3. Build** | `forge`, `repro` | 2 Workers |
+| **4. Test** | `prove`, `verdict` | 2 Workers |
+| **5. Deploy** | `/launch` | 1 Orchestrator |
+| **6. Maintain** | `/checkup`, `/evolve` | 2 Orchestrators |
 
 ## Install
 
@@ -84,6 +83,7 @@ Short standing principles and mechanical safety checks stay outside the skill me
 - [`rules/AGENTS.md`](./rules/AGENTS.md) — compact global standing rules (smallest-complete-change ladder, `shortcut:` debt convention, evidence-first debugging, Stop Points).
 - [`scripts/codebase-map.mjs`](./scripts/codebase-map.mjs) — zero-dependency `<2KB` symbol map so agents reuse existing helpers before writing new code.
 - [`hooks/`](./hooks/) — fail-open dual-protocol (Claude Code / Codex + Antigravity) guard hooks blocking secret reads (`guard-secrets.mjs`), out-of-workspace deletes (`guard-delete-outside.mjs`), and unprotected pushes (`guard-protected-push.mjs`).
+- [`guides/`](./guides/) — on-demand Stack Guides (`typescript-react.md`, `python.md`, `postgres-supabase.md`, `rust.md`) loaded only when touching that stack, adding zero entries to the global skill menu.
 
 ## Recast
 

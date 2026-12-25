@@ -1,0 +1,5 @@
+interface:
+  display_name: "Checkup"
+  short_description: "Read-only whole-repo audit: 6-dimension quality/security scan, shortcut debt, deepening survey, and observability."
+policy:
+  allow_implicit_invocation: false

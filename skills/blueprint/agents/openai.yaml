@@ -1,0 +1,3 @@
+interface:
+  display_name: "Blueprint"
+  short_description: "Deep module design, data-shape-first architecture, competing sketches, and throwaway logic prototypes."
