@@ -90,7 +90,8 @@ export function checkDeleteOutsideEvent(ev, env = process.env, depth = 0) {
     if (tokens[0] === 'find' && tokens.includes('-delete')) {
       const paths = [];
       for (const tok of tokens.slice(1)) {
-        if (tok.startsWith('-') || tok === '(' || tok === '!') break;
+        // `\\(` is a find operator, but Windows would resolve it as a path at the drive root.
+        if (/^(-|\\?[(!])/.test(tok)) break;
         paths.push(tok);
       }
       const checkList = paths.length ? paths : ['.'];
