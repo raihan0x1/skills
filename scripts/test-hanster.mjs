@@ -248,6 +248,24 @@ test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respe
     assert.equal(codex.hookSpecificOutput?.permissionDecision, 'deny', `Expected Codex deny for: ${cmd}`);
   }
 
+  // Cross-OS Codex auto-detection via transcript_path (macOS/Linux + Windows paths) & --client codex CLI flag
+  for (const tp of ['/home/user/.codex/sessions/t.jsonl', 'C:\\Users\\dev\\.codex\\sessions\\t.jsonl']) {
+    const autoCodex = runHook('hooks/guard-protected-push.mjs', {
+      cwd: REPO_ROOT,
+      transcript_path: tp,
+      tool_name: 'Bash',
+      tool_input: { command: 'git push origin main' },
+    });
+    assert.equal(autoCodex.hookSpecificOutput?.permissionDecision, 'deny', `Expected Codex auto-deny for transcript_path: ${tp}`);
+  }
+  const flagCodex = JSON.parse(
+    execFileSync(process.execPath, [join(REPO_ROOT, 'hooks/guard-protected-push.mjs'), '--client', 'codex'], {
+      input: JSON.stringify({ cwd: REPO_ROOT, tool_name: 'Bash', tool_input: { command: 'git push origin main' } }),
+      encoding: 'utf8',
+    }).trim()
+  );
+  assert.equal(flagCodex.hookSpecificOutput?.permissionDecision, 'deny');
+
   // Feature branch push allowed
   const feat = runHook('hooks/guard-protected-push.mjs', {
     cwd: REPO_ROOT,
@@ -324,14 +342,24 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
 
     mkdirSync(join(fakeHome, '.codex'), { recursive: true });
     writeFileSync(join(fakeHome, '.codex/AGENTS.md'), '# old codex rules\n');
+    mkdirSync(join(fakeHome, '.claude'), { recursive: true });
+    writeFileSync(
+      join(fakeHome, '.claude/settings.json'),
+      JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'rtk hook claude' }] }] } }, null, 2)
+    );
+    mkdirSync(join(fakeHome, '.gemini/config'), { recursive: true });
+    writeFileSync(
+      join(fakeHome, '.gemini/config/hooks.json'),
+      JSON.stringify({ 'orca-status': { PreInvocation: [{ type: 'command', command: 'echo ok' }] } }, null, 2)
+    );
 
     // Dry-run changes nothing
-    const dry = runInstall({ home: fakeHome, dryRun: true, withGlobalRule: true });
+    const dry = runInstall({ home: fakeHome, dryRun: true, withGlobalRule: true, withHooks: true });
     assert.equal(dry.skills.length, 14);
     assert.equal(existsSync(join(fakeHome, '.claude/skills/ask-hanster')), false);
 
-    // Real install across all 4 agents + global rule
-    const installed = runInstall({ home: fakeHome, withGlobalRule: true });
+    // Real install across all 4 agents + global rule + hooks
+    const installed = runInstall({ home: fakeHome, withGlobalRule: true, withHooks: true });
     for (const p of [
       '.claude/skills/ask-hanster',
       '.claude/skills/setup-hanster',
@@ -343,6 +371,17 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
     ]) {
       assert.equal(lstatSync(join(fakeHome, p)).isSymbolicLink(), true, `Expected symlink at ${p}`);
     }
+    // Verify hooks merged cleanly while preserving existing rtk & orca-status hooks
+    const claudeCfg = JSON.parse(readFileSync(join(fakeHome, '.claude/settings.json'), 'utf8'));
+    const claudePreCmds = claudeCfg.hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
+    assert.ok(claudePreCmds.includes('rtk hook claude'), 'Existing rtk hook must be preserved');
+    assert.ok(claudePreCmds.some((c) => c.includes('guard-secrets.mjs')), 'Hanster guard-secrets must be installed');
+    const codexCfg = JSON.parse(readFileSync(join(fakeHome, '.codex/hooks.json'), 'utf8'));
+    const codexPreCmds = codexCfg.hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
+    assert.ok(codexPreCmds.some((c) => c.includes('--client codex')), 'Codex hooks must include --client codex');
+    const agyCfg = JSON.parse(readFileSync(join(fakeHome, '.gemini/config/hooks.json'), 'utf8'));
+    assert.ok(agyCfg['orca-status'] && agyCfg['hanster-suite'], 'Antigravity hooks must preserve orca-status and add hanster-suite');
+
     // Backups must live outside agent skill scan directories (no *.bak inside ~/.agents/skills/)
     const skillEntries = readdirSync(join(fakeHome, '.agents/skills'));
     assert.equal(skillEntries.some((n) => n.includes('.bak')), false, 'Backups must not sit inside skills scan dir');
@@ -353,14 +392,19 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
     assert.ok(recastBackup && existsSync(join(recastBackup, 'SKILL.md')), 'Old recast dir must be backed up outside skills dir');
 
     // Idempotent second run reports 'ok'
-    const rerun = runInstall({ home: fakeHome, withGlobalRule: true });
+    const rerun = runInstall({ home: fakeHome, withGlobalRule: true, withHooks: true });
     assert.ok(rerun.actions.every((a) => a.op === 'ok'), 'Second install run should converge with no changes');
 
-    // Uninstall removes only Hanster symlinks and leaves ardia untouched
-    runInstall({ home: fakeHome, uninstall: true, withGlobalRule: true });
+    // Uninstall removes only Hanster symlinks & hooks and leaves ardia, rtk, and orca-status untouched
+    runInstall({ home: fakeHome, uninstall: true, withGlobalRule: true, withHooks: true });
     assert.equal(existsSync(join(fakeHome, '.claude/skills/ask-hanster')), false);
     assert.equal(existsSync(join(fakeHome, '.agents/skills/ask-hanster')), false);
     assert.equal(existsSync(join(fakeHome, '.agents/skills/ardia/SKILL.md')), true, 'External Tool Skill ardia must stay untouched');
+    const claudeAfter = JSON.parse(readFileSync(join(fakeHome, '.claude/settings.json'), 'utf8'));
+    const claudeAfterCmds = claudeAfter.hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
+    assert.deepEqual(claudeAfterCmds, ['rtk hook claude']);
+    const agyAfter = JSON.parse(readFileSync(join(fakeHome, '.gemini/config/hooks.json'), 'utf8'));
+    assert.ok(agyAfter['orca-status'] && !agyAfter['hanster-suite']);
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
   }

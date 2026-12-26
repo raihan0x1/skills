@@ -12,11 +12,25 @@ export function readHookPayload() {
   }
 }
 
-export function isCodexClient(payload, env = process.env) {
+export function isCodexClient(payload, env = process.env, argv = process.argv) {
+  const clientIdx = Array.isArray(argv) ? argv.indexOf('--client') : -1;
+  if (clientIdx >= 0 && argv[clientIdx + 1]) {
+    if (argv[clientIdx + 1] === 'codex') return true;
+    if (argv[clientIdx + 1] === 'claude') return false;
+  }
   if (env.HANSTER_HOOK_CLIENT === 'codex') return true;
   if (env.HANSTER_HOOK_CLIENT === 'claude') return false;
   if (env.CODEX_THREAD_ID || env.CODEX_SANDBOX || env.CODEX_HOME) return true;
-  return Boolean(payload && typeof payload === 'object' && 'codex_thread_id' in payload);
+  if (payload && typeof payload === 'object') {
+    if ('codex_thread_id' in payload) return true;
+    if (
+      typeof payload.transcript_path === 'string' &&
+      /(^|[\\/])\.codex([\\/]|$)/i.test(payload.transcript_path)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function parseEvent(payload, env = process.env) {

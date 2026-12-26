@@ -46,12 +46,11 @@ Use this when the user wants work done now.
 2. **Mentor inline (1–3 sentences):** before starting, briefly explain *why* we begin at that stage and what failure it prevents, so the user builds engineering instinct without reading a lecture.
 3. **Start Step 1 immediately:**
    - If the matched **Worker Skill** is installed in this host, invoke or read and follow its `SKILL.md` directly.
-   - If the matched capability is a planned Wave 2/3 skill or a user-invoked **Orchestrator Skill**, carry out its core discipline yourself in this session without claiming that skill ran, and note its status in one clause.
+   - If the matched capability is a user-invoked **Orchestrator Skill**, carry out its core discipline directly in this session (or suggest running its slash command in a fresh turn) without claiming that slash command ran.
    - Keep following the chosen path on subsequent turns in this chat so the user does not need to type `/ask-hanster` again for the same task.
-4. **Honor the 3 Stop Points (always pause for explicit confirmation):**
-   - After a non-trivial plan, design, or scope is agreed (before editing code),
-   - Before pushing, opening a public release, or deploying,
-   - Before any irreversible or destructive action (data deletion, schema drop, force-push, history rewrite).
+4. **Honor the 3 Stop Points (and Unattended / AFK Runs):**
+   - Always pause for explicit confirmation: (1) after a non-trivial plan, design, or scope is agreed (before editing code), (2) before pushing to a protected branch, opening a public release, or deploying, and (3) before any irreversible or destructive action (data deletion, schema drop, force-push, history rewrite).
+   - **Unattended / AFK mode:** once the user approves a plan upfront and asks to run unattended on a feature branch, continue without stopping for minor reversible choices, log assumptions and `shortcut:` notes in the closing report, work around blocked items to finish safe tasks, and pause only at irreversible boundaries.
 5. **Manage context at phase boundaries:** when finishing a major phase (planning → building → reviewing), consult [phase-boundaries.md](./references/phase-boundaries.md) and suggest the cheapest clean move (`Continue`, `/clear`, handoff, subagent, or `/compact`).
 
 ### Mode C — Evaluate an external skill link ("do we need this skill?")

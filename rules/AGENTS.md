@@ -27,6 +27,7 @@ Never cut: trust-boundary validation, data-loss prevention, security, accessibil
 - **Surgical diffs & `why`-only comments:** edit only lines the task requires; comment only non-obvious `why`, invariants, or `shortcut:` debt.
 - **Honest judgment:** disagree with concrete evidence when an idea or premise is flawed; "nothing needs changing" is a valid answer. Write plain, active prose in PRs, commits, and docs.
 - **Stop Points:** pause for explicit confirmation after a plan is agreed, before pushing/deploying/releasing, and before any irreversible or destructive action.
+- **Unattended / AFK Runs:** when the user approves a plan upfront and asks you to finish unattended on a feature branch, continue without pausing for minor or reversible choices — pick the smallest sensible option, record assumptions or `shortcut:` notes in the final report, skip around blocked items to finish safe work, and stop only at irreversible boundaries (main/force push, prod deploy, data deletion, missing credentials).
 
 ## Suite Entry Points
 - Need direction, a multi-step workflow, or an audit of an external skill link? Run `/ask-hanster`.

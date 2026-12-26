@@ -7,11 +7,13 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   renameSync,
   statSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -39,6 +41,116 @@ function agentGlobalRuleTargets(home) {
   };
 }
 
+function agentHookTargets(home) {
+  return {
+    antigravity: join(home, '.gemini', 'config', 'hooks.json'),
+    'claude-code': join(home, '.claude', 'settings.json'),
+    codex: join(home, '.codex', 'hooks.json'),
+  };
+}
+
+const HANSTER_HOOK_RE = /hooks[\\/](session-context|guard-secrets|guard-delete-outside|guard-protected-push)\.mjs\b/;
+
+function quoteCmd(nodeBin, scriptPath, extra = '') {
+  return `"${nodeBin}" "${scriptPath}"${extra ? ` ${extra}` : ''}`;
+}
+
+function syncAgentHooks(agent, dest, repoRoot, { dryRun, uninstall, actions, backupRoot, nodeBin }) {
+  const existed = existsSync(dest);
+  let originalRaw = '';
+  let data = {};
+  if (existed) {
+    originalRaw = readFileSync(dest, 'utf8');
+    data = originalRaw.trim() ? JSON.parse(originalRaw) : {};
+  } else if (uninstall) {
+    return;
+  }
+
+  const next = structuredClone(data);
+  const cmdSession = quoteCmd(nodeBin, join(repoRoot, 'hooks', 'session-context.mjs'));
+  const clientFlag = agent === 'codex' ? '--client codex' : '';
+  const cmdSecrets = quoteCmd(nodeBin, join(repoRoot, 'hooks', 'guard-secrets.mjs'), clientFlag);
+  const cmdDelete = quoteCmd(nodeBin, join(repoRoot, 'hooks', 'guard-delete-outside.mjs'), clientFlag);
+  const cmdPush = quoteCmd(nodeBin, join(repoRoot, 'hooks', 'guard-protected-push.mjs'), clientFlag);
+
+  if (agent === 'antigravity') {
+    if (uninstall) {
+      delete next['hanster-suite'];
+    } else {
+      next['hanster-suite'] = {
+        SessionStart: [{ type: 'command', command: cmdSession, timeout: 10 }],
+        PreToolUse: [
+          {
+            matcher: 'run_command|read_file|write_file|edit_file|view_file',
+            hooks: [{ type: 'command', command: cmdSecrets, timeout: 5 }],
+          },
+          {
+            matcher: 'run_command',
+            hooks: [
+              { type: 'command', command: cmdDelete, timeout: 5 },
+              { type: 'command', command: cmdPush, timeout: 5 },
+            ],
+          },
+        ],
+      };
+    }
+  } else {
+    const hooksObj = next.hooks && typeof next.hooks === 'object' ? next.hooks : (next.hooks = {});
+    const stripHanster = (arr) =>
+      (Array.isArray(arr) ? arr : [])
+        .map((grp) => ({
+          ...grp,
+          hooks: Array.isArray(grp.hooks) ? grp.hooks.filter((h) => !HANSTER_HOOK_RE.test(String(h?.command || ''))) : [],
+        }))
+        .filter((grp) => grp.hooks.length > 0);
+
+    const ss = stripHanster(hooksObj.SessionStart);
+    const pre = stripHanster(hooksObj.PreToolUse);
+    if (!uninstall) {
+      ss.push({
+        matcher: 'startup|clear|compact',
+        hooks: [{ type: 'command', command: cmdSession, timeout: 10 }],
+      });
+      pre.push({
+        matcher: 'Bash|Read|Write|Edit|MultiEdit',
+        hooks: [{ type: 'command', command: cmdSecrets, timeout: 5 }],
+      });
+      pre.push({
+        matcher: 'Bash',
+        hooks: [
+          { type: 'command', command: cmdDelete, timeout: 5 },
+          { type: 'command', command: cmdPush, timeout: 5 },
+        ],
+      });
+    }
+    if (ss.length) hooksObj.SessionStart = ss;
+    else delete hooksObj.SessionStart;
+    if (pre.length) hooksObj.PreToolUse = pre;
+    else delete hooksObj.PreToolUse;
+  }
+
+  const nextRaw = `${JSON.stringify(next, null, 2)}\n`;
+  if (existed && originalRaw === nextRaw) {
+    actions.push({ op: 'ok', dest });
+    return;
+  }
+  const op = uninstall ? 'hooks-remove' : 'hooks-upsert';
+  let backup;
+  if (existed) {
+    const backupDir = join(backupRoot, agent);
+    backup = join(backupDir, `${basename(dest)}.bak`);
+  }
+  actions.push({ op, dest, ...(backup ? { backup } : {}) });
+  if (!dryRun) {
+    mkdirSync(dirname(dest), { recursive: true });
+    if (backup) {
+      mkdirSync(dirname(backup), { recursive: true });
+      copyFileSync(dest, backup);
+    }
+    writeFileSync(dest, nextRaw, 'utf8');
+  }
+}
+
 export function discoverShippedSkills(repoRoot = REPO_ROOT) {
   const root = join(repoRoot, 'skills');
   if (!existsSync(root)) return [];
@@ -57,6 +169,13 @@ function pointsInto(linkPath, repoRoot) {
   } catch {
     return false;
   }
+}
+
+function resolveDefaultNodeBin() {
+  if (process.platform === 'darwin' && existsSync('/opt/homebrew/bin/node')) {
+    return '/opt/homebrew/bin/node';
+  }
+  return process.execPath;
 }
 
 function createLink(src, dest) {
@@ -96,6 +215,13 @@ function ensureSymlink(src, dest, { dryRun, actions, backupRoot, agent }) {
       }
       return;
     }
+    // On Windows without symlink privileges, single-file rules fall back to copy; stay idempotent on reruns.
+    if (process.platform === 'win32' && !statSync(src).isDirectory() && !statSync(dest).isDirectory()) {
+      if (readFileSync(dest, 'utf8') === readFileSync(src, 'utf8')) {
+        actions.push({ op: 'ok', dest, src });
+        return;
+      }
+    }
     // Store backups outside agent skill/rule scan roots so agents never discover .bak copies as duplicate skills.
     const backupDir = join(backupRoot, agent);
     const base = basename(dest);
@@ -132,11 +258,14 @@ export function runInstall({
   dryRun = false,
   uninstall = false,
   withGlobalRule = false,
+  withHooks = false,
+  nodeBin = resolveDefaultNodeBin(),
 } = {}) {
   const actions = [];
   const skills = discoverShippedSkills(repoRoot);
   const dirs = agentSkillDirs(home);
   const ruleTargets = agentGlobalRuleTargets(home);
+  const hookTargets = agentHookTargets(home);
   const backupRoot = join(home, '.hanster-backups', new Date().toISOString().replace(/[:.]/g, '-'));
 
   for (const agent of agents) {
@@ -158,6 +287,10 @@ export function runInstall({
         actions.push({ op: 'unlink', dest: ruleDest });
         if (!dryRun) unlinkSync(ruleDest);
       }
+      const hookDest = hookTargets[agent];
+      if (withHooks && hookDest) {
+        syncAgentHooks(agent, hookDest, repoRoot, { dryRun, uninstall: true, actions, backupRoot, nodeBin });
+      }
       continue;
     }
 
@@ -174,9 +307,16 @@ export function runInstall({
         ensureSymlink(ruleSrc, ruleDest, { dryRun, actions, backupRoot, agent });
       }
     }
+
+    if (withHooks) {
+      const hookDest = hookTargets[agent];
+      if (hookDest) {
+        syncAgentHooks(agent, hookDest, repoRoot, { dryRun, uninstall: false, actions, backupRoot, nodeBin });
+      }
+    }
   }
 
-  return { skills, agents, dryRun, uninstall, withGlobalRule, actions };
+  return { skills, agents, dryRun, uninstall, withGlobalRule, withHooks, actions };
 }
 
 function parseArgs(argv) {
@@ -186,18 +326,20 @@ function parseArgs(argv) {
     dryRun: false,
     uninstall: false,
     withGlobalRule: false,
+    withHooks: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--uninstall') opts.uninstall = true;
     else if (a === '--with-global-rule') opts.withGlobalRule = true;
+    else if (a === '--with-hooks') opts.withHooks = true;
     else if (a === '--home' && argv[i + 1]) opts.home = resolve(argv[++i]);
     else if (a === '--agents' && argv[i + 1]) {
       opts.agents = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
     } else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: node scripts/install.mjs [--agents claude-code,codex,antigravity,opencode] [--with-global-rule] [--dry-run] [--uninstall] [--home <dir>]'
+        'Usage: node scripts/install.mjs [--agents claude-code,codex,antigravity,opencode] [--with-global-rule] [--with-hooks] [--dry-run] [--uninstall] [--home <dir>]'
       );
       process.exit(0);
     } else {

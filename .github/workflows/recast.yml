@@ -14,3 +14,13 @@ jobs:
       - run: node scripts/check-suite.mjs
       - run: node scripts/test-hanster.mjs
       - run: node scripts/check-recast.mjs
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: node -v
+      - run: node scripts/check-suite.mjs
+      - run: node scripts/test-hanster.mjs

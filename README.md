@@ -25,7 +25,7 @@ With **Node.js 20+**, choose either a native agent plugin (with auto-update on C
 ```bash
 # Local symlink install (instant updates on edit across Claude Code, Codex, Antigravity, OpenCode)
 node scripts/install.mjs --dry-run
-node scripts/install.mjs
+node scripts/install.mjs --with-global-rule --with-hooks
 ```
 
 <details>
@@ -66,7 +66,7 @@ Type `/ask-hanster` in **Claude Code** or **Antigravity**, `$ask-hanster` in **C
 
 ## Setup Hanster
 
-Run `/setup-hanster` **once inside a project repository** (not globally). It silently inspects the repo's stack (TypeScript/React, Python, Postgres/Supabase, Rust), UI surface, test/lint commands, and tracker, then shows a tailored **Project Blueprint** draft before writing anything:
+Run `/setup-hanster` **inside a project repository** (not globally). It silently inspects the repo's stack (TypeScript/React, Python, Postgres/Supabase, Rust), UI surface, test/lint commands, tracker, and any legacy third-party agent footprints (Matt Pocock `docs/agents/*` boilerplate, `.impeccable/`, `skills-lock.json`, local `.agents/skills/*`, old `.opencode/` plugins), then presents one confirmation checklist to back up and replace legacy clutter and establish the tailored **Project Blueprint**:
 
 - `AGENTS.md` (repo map, verified commands, repo-only rules; links `@AGENTS.md` from `CLAUDE.md` when needed)
 - `CODING_STANDARDS.md` (judgement-call standards for code review; mechanical rules stay in linters)
@@ -80,9 +80,9 @@ Run `/setup-hanster` **once inside a project repository** (not globally). It sil
 
 Short standing principles and mechanical safety checks stay outside the skill menu:
 
-- [`rules/AGENTS.md`](./rules/AGENTS.md) — compact global standing rules (smallest-complete-change ladder, `shortcut:` debt convention, evidence-first debugging, Stop Points).
+- [`rules/AGENTS.md`](./rules/AGENTS.md) — compact global standing rules (smallest-complete-change ladder, `shortcut:` debt convention, evidence-first debugging, Stop Points + Unattended / AFK Runs).
 - [`scripts/codebase-map.mjs`](./scripts/codebase-map.mjs) — zero-dependency `<2KB` symbol map so agents reuse existing helpers before writing new code.
-- [`hooks/`](./hooks/) — fail-open dual-protocol (Claude Code / Codex + Antigravity) guard hooks blocking secret reads (`guard-secrets.mjs`), out-of-workspace deletes (`guard-delete-outside.mjs`), and unprotected pushes (`guard-protected-push.mjs`).
+- [`hooks/`](./hooks/) — fail-open dual-protocol (Claude Code / Codex + Antigravity) guard hooks: hard `deny` on secret/Keychain reads (`guard-secrets.mjs`) and catastrophic root/home deletes; interactive `ask` on Antigravity/Claude (`deny` on Codex) for out-of-workspace deletes (`guard-delete-outside.mjs`) and main/force pushes (`guard-protected-push.mjs`), with transparent wrapper unwrapping (`rtk`, `sudo`, `env`).
 - [`guides/`](./guides/) — on-demand Stack Guides (`typescript-react.md`, `python.md`, `postgres-supabase.md`, `rust.md`) loaded only when touching that stack, adding zero entries to the global skill menu.
 
 ## Recast
@@ -130,7 +130,7 @@ Recast originates visual systems, asymmetric layouts and data-bound centerpieces
 - **Antigravity** — root `plugin.json` + `rules/AGENTS.md` + `hooks.json` + `skills/` (`agy plugin install`), or symlinks in `~/.gemini/config/skills/`.
 - **OpenCode** — symlinks in `~/.config/opencode/skills/` or `npx skills add raihan0x1/hanster`.
 
-Orchestrator skills (`/ask-hanster`, `/setup-hanster`) set `disable-model-invocation: true` and `agents/openai.yaml` `allow_implicit_invocation: false`, keeping standing context overhead at zero until invoked.
+All 7 Orchestrator skills (`/ask-hanster`, `/setup-hanster`, `/compass`, `/slice`, `/launch`, `/checkup`, `/evolve`) set `disable-model-invocation: true` and `agents/openai.yaml` `allow_implicit_invocation: false`, keeping standing context overhead at zero until invoked.
 
 </details>
 
