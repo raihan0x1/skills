@@ -158,7 +158,7 @@ skillspector scan ./skills/recast --no-llm
 
 ## Licenses
 
-- **Hanster Suite** — Raihan's original Hanster Suite skills, rules, hooks, scripts, and tests are MIT-licensed; see [`skills/ask-hanster/NOTICE.md`](./skills/ask-hanster/NOTICE.md) for license scope and third-party MIT attributions (`ponytail`, `mattpocock/skills`, `pstack`, `super-board`, `addyosmani/agent-skills`).
+- **Hanster Suite** — Raihan's original Hanster Suite skills, rules, hooks, scripts, and tests are covered by the root [MIT license](./LICENSE); see [`skills/ask-hanster/NOTICE.md`](./skills/ask-hanster/NOTICE.md) for license scope and third-party MIT attributions (`ponytail`, `mattpocock/skills`, `pstack`, `super-board`, `addyosmani/agent-skills`).
 - **Recast** — Raihan's original Recast contributions and the specific tests, CI and documentation listed in [NOTICE.md](./skills/recast/NOTICE.md) are covered by the [Recast MIT license](./skills/recast/LICENSE). Adapted material keeps its original terms; see the [credits and modification notices](./skills/recast/NOTICE.md) for CC BY 4.0, Apache 2.0 and MIT sources, and the [bundled Apache 2.0 license](./skills/recast/LICENSES/Apache-2.0.txt).
 
-Unrelated repository files and external Tool Skills remain outside these scoped licenses under their own terms.
+The root license does not relicense adapted third-party material or the bundled fonts in `skills/recast/examples/fonts/` (SIL Open Font License 1.1). Unrelated repository files and external Tool Skills also remain outside these scoped licenses under their own terms.
