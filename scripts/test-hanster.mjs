@@ -180,6 +180,45 @@ await test('guard-secrets protects agent login files, patches, and every file to
   assert.equal(checkOpenCodeTool('patch', { patchText: patch('.env.example') }, '/work/repo', {}), null);
 });
 
+await test('guard-secrets allows jq fields named key but still blocks key files around the same commands', () => {
+  const check = (command) => checkSecretsEvent({ toolName: 'Bash', command, filePath: '', cwd: '/work/repo' });
+  const note = (header, after = '') => `${header}\nThe jq field is \`.key\`, for example .licenseInfo.key\nEOF${after}`;
+  for (const cmd of [
+    `gh repo list --json licenseInfo --jq '.[]|(.licenseInfo.key // "none")'`,
+    `gh repo list --json licenseInfo --jq='.[].licenseInfo.key'`,
+    `rtk gh api repos/o/r -q .license.key`,
+    `jq -r '.sec|to_entries|map(select(.value=="enabled").key)|join("+")' repo.json`,
+    `jq .key data.json`,
+    `jq --arg a b --indent 2 '.items[].key' data.json | sort`,
+    note(`cat > notes.md <<'EOF'`),
+    note(`cat <<'EOF' >> "docs/notes.md"`, '\ngit status'),
+  ]) {
+    assert.equal(check(cmd), null, `Expected allow for: ${cmd}`);
+  }
+  for (const cmd of [
+    'cat server.key',
+    'cat ~/.ssh/id_ed25519',
+    `cat certs/server.key | jq -R '.'`,
+    `jq -R '.key' server.key`,
+    `jq -R '.key' < server.key`,
+    `jq -n --rawfile k server.key '$k'`,
+    `jq -Rf prog.jq server.key`,
+    'jq -R "$(cat server.key)" data.json',
+    `jq '.a'"$(cat server.key)" data.json`,
+    `gh api x --jq '.key'; cat server.key`,
+    `gh api x --input server.key --jq '.key'`,
+    `bash -c "jq .key a.json; cat server.key"`,
+    note(`cat > notes.md <<'EOF'`, '\ncat server.key'),
+    note(`cat > notes.md <<'EOF'`, '\nbash notes.md'),
+    note(`cat > run.sh <<'EOF'`),
+    `cat > notes.md <<EOF\n$(cat server.key)\nEOF`,
+    `cat > notes.md <<<'EOF'\ncat server.key\nEOF`,
+    `cat > notes.md <<'EOF'\nEOF\ncat server.key\nEOF`,
+  ]) {
+    assert.ok(check(cmd), `Expected deny for: ${cmd}`);
+  }
+});
+
 await test('guard-delete-outside hard-denies catastrophic paths, asks on Claude (denies on Antigravity/Codex) for outside paths, and allows workspace/temp subpaths', () => {
   const ws = mkdtempSync(join(tmpdir(), 'hanster-ws-'));
   try {
