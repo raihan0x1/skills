@@ -20,7 +20,7 @@ Inspect repository facts directly before consulting the user:
 - **Legacy third-party footprints (always check, even when `AGENTS.md` already exists):**
   - Multi-file tracker/domain boilerplate (`docs/agents/{domain,issue-tracker,triage-labels}.md`) and `## Agent skills` blocks referencing `mattpocock`, `grill-with-docs`, `pstack`, `ponytail`, `addyosmani`, or `ask-raihan`.
   - Superseded UI tooling: `.impeccable/` directories, `<!-- impeccable:design-map -->` markers, or `.impeccable/design-full.md` pointers (superseded by Hanster's `recast` + `DESIGN.md`).
-  - Project-local third-party skill/plugin clutter: `skills-lock.json`, `.agents/skills/*`, `.claude/skills/*`, `.opencode/opencode.json` loading superseded plugins (such as `@dietrichgebert/ponytail`), `.cursorrules`, or `.windsurfrules`.
+  - Project-local third-party skill/plugin clutter: `skills-lock.json`, `.agents/skills/*` (preserve Hanster-managed `.agents/skills/verify-*/` harnesses created by `prove`), `.claude/skills/*`, `.opencode/opencode.json` loading superseded plugins (such as `@dietrichgebert/ponytail`), `.cursorrules`, or `.windsurfrules`.
   - Duplicated `CLAUDE.md` vs `AGENTS.md` (consolidate to `AGENTS.md` as source of truth + a one-line `@AGENTS.md` in `CLAUDE.md`).
 
 ## 2. Propose Takeover, Cleanup & Blueprint Plan (Stop Point)
@@ -32,7 +32,7 @@ Even when the repo already has `AGENTS.md` or older docs, treat Hanster Suite as
    List every detected legacy file, folder, or section and what Hanster replaces it with (see [blueprint-templates.md](./references/blueprint-templates.md#legacy-takeover-mapping)):
    - `docs/agents/{domain,issue-tracker,triage-labels}.md` + `## Agent skills` → consolidate into one compact `docs/agents/tracker.md` (when a tracker is used).
    - `.impeccable/` & `.impeccable` pointers → absorb any unique tokens/rules into `DESIGN.md` for `recast`, then remove `.impeccable/`.
-   - `skills-lock.json`, project-local `.agents/skills/*`, legacy `.opencode/` plugins → remove.
+   - `skills-lock.json`, project-local third-party `.agents/skills/*` (preserving Hanster-managed `.agents/skills/verify-*/` harnesses), legacy `.opencode/` plugins → remove.
    - Note that every removed file/folder will be backed up outside the repo at `~/.hanster-backups/setup-hanster/<repo>/<timestamp>/`.
 3. **Existing project knowledge vs fresh rewrite:**
    List genuine project-specific content found (`AGENTS.md` repo rules/commands, `CODING_STANDARDS.md`, `GLOSSARY.md`, `DESIGN.md`, custom domain docs such as `architecture-gotchas.md` or `dsh-theming.md`) and ask explicitly: **Migrate & keep inside the Hanster Blueprint (default), or rewrite fresh from scratch?**
@@ -60,4 +60,4 @@ Report:
 - Backup path and exact legacy files/folders removed,
 - Exact Hanster Blueprint files created or upgraded (with paths),
 - Commands verified vs `unverified`,
-- One line noting that daily work now runs through `/ask-hanster` (and `recast` for UI work when applicable).
+- Concrete next command: `Next: /ask-hanster <task>` for daily work (or `/compass <idea>` for a fresh feature, `recast` for UI work; use `$` on Codex).

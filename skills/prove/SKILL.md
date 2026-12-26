@@ -53,4 +53,5 @@ When the repository has no repeatable scripted way to start and verify the real 
 Summarize:
 - Exact commands/flows executed and observed results (`proven` / `failed` / `blocked` / `unverified`),
 - Any test gap or mutation issue caught and fixed,
-- Remaining gaps or prerequisites explicitly noted.
+- Remaining gaps or prerequisites explicitly noted,
+- Concrete next step: `verdict` for independent review (or `/launch` if review already passed; `repro` if checks failed).

@@ -102,7 +102,7 @@ flowchart TB
 
 **Buat apa:** Setup sekali per **repo** (folder proyek kode) untuk mendeteksi bahasa/framework (TypeScript/React, Python, Postgres/Supabase, Rust), mengecek apakah ada tampilan antarmuka (UI), mencatat perintah tes, dan merapikan file setup agen pihak ketiga yang lama. Pengaturan global di komputermu tidak disentuh.
 
-**Kapan dipakai:** Jalankan sekali di dalam proyek baru atau proyek yang sudah penuh file aturan lama (`.impeccable/`, `skills-lock.json`, `.agents/skills/*` lokal, `docs/agents/*` lama, atau `CLAUDE.md` yang dobel). Untuk memperbaiki aturan setelah proyek berjalan, pakai `/evolve`.
+**Kapan dipakai:** Jalankan sekali di dalam proyek baru atau proyek yang sudah penuh file aturan lama (`.impeccable/`, `skills-lock.json`, `.agents/skills/*` pihak ketiga lokal — sambil menjaga harness `verify-*` milik Hanster — `docs/agents/*` lama, atau `CLAUDE.md` yang dobel). Untuk memperbaiki aturan setelah proyek berjalan, pakai `/evolve`.
 
 **Hasil akhirnya:** Satu daftar persetujuan dulu sebelum apa pun diubah. Setelah kamu setuju, file lama di-backup di luar repo lalu dibuatkan **Project Blueprint** (peta proyek rapi: `AGENTS.md`, `CODING_STANDARDS.md`, dan bila cocok `CONSTRAINTS.md`, `DESIGN.md`, serta `docs/agents/tracker.md`).
 
@@ -134,7 +134,7 @@ flowchart TB
 
 **Kapan dipakai:** Pakai sebelum membuat fitur baru atau perubahan besar yang detailnya belum matang. Kalau semua keputusan sudah sepakat dan tinggal ditulis jadi daftar tugas, langsung ke `/slice`. Kalau hanya poles tampilan, pakai `recast`.
 
-**Hasil akhirnya:** Ringkasan lengkap semua keputusan yang disepakati beserta batasan yang tidak dikerjakan, istilah proyek yang dicatat langsung ke `GLOSSARY.md` (kamus istilah proyek), **ADR** (*Architecture Decision Record*, catatan alasan keputusan teknis besar yang sulit dibalik), atau **Decision Map** (peta keputusan lintas sesi untuk proyek sangat besar) — tanpa mengedit kode aplikasi.
+**Hasil akhirnya:** Ringkasan lengkap semua keputusan yang disepakati beserta batasan yang tidak dikerjakan (plus daftar **What I need from you** lengkap dengan opsi gratis/lokal jika ada prasyarat eksternal seperti API key, akun, layanan, atau keputusan manual), istilah proyek yang dicatat langsung ke `GLOSSARY.md` (kamus istilah proyek), **ADR** (*Architecture Decision Record*, catatan alasan keputusan teknis besar yang sulit dibalik), atau **Decision Map** (peta keputusan lintas sesi untuk proyek sangat besar) — tanpa mengedit kode aplikasi.
 
 > **Contoh prompt:** `/compass Kita mau tambah langganan per kursi tim di aplikasi faktur, belum yakin aturan upgrade di tengah bulan.`
 > **Yang terjadi selanjutnya:** Agen membaca kode tagihan yang ada dulu, lalu menguji semua keputusan lewat pertanyaan bernomor ronde demi ronde hingga tidak ada cabang keputusan yang tersisa.
@@ -147,7 +147,7 @@ flowchart TB
 
 **Kapan dipakai:** Jalankan tepat setelah `/compass` (sebaiknya di obrolan yang sama agar konteksnya utuh) untuk fitur bertahap atau migrasi yang berisiko. Kalau keputusan belum bulat, balik ke `/compass`. Kalau masih bingung memilih bentuk modul kode, pakai `blueprint`.
 
-**Hasil akhirnya:** Kesepakatan **seam** (titik sambungan kode tempat tes dijalankan), spec ringkas lengkap dengan 5 contoh input gagal yang sering terjadi, lalu setelah kamu setuju, daftar tiket berurutan lengkap dengan penanda `Blocked by:` di tracker proyek atau folder lokal `.scratch/<fitur>/`.
+**Hasil akhirnya:** Kesepakatan **seam** (titik sambungan kode tempat tes dijalankan), spec ringkas lengkap dengan 5 contoh input gagal yang sering terjadi, lalu setelah kamu setuju, daftar tiket berurutan lengkap dengan penanda `Blocked by:` dan prasyarat pengguna per slice di tracker proyek atau folder lokal `.scratch/<fitur>/`.
 
 > **Contoh prompt:** `/slice Ubah keputusan langganan tim tadi jadi spec dan potongan tugas di .scratch/seat-billing.`
 > **Yang terjadi selanjutnya:** Agen mengusulkan 1–2 titik tes, menyusun spec serta urutan potongan tugas (risiko terbesar ditaruh pertama), lalu menunggu persetujuanmu sebelum menulis file.
@@ -271,7 +271,7 @@ flowchart TB
 
 **Kapan dipakai:** Pakai secara berkala, saat baru memegang repo lama, atau saat menyaring laporan bug/issue sebelum masuk perencanaan. Untuk review satu PR saja pakai `verdict`; untuk sekadar belajar isi kode pakai `xray`; untuk membenahi kesalahan kerja yang berulang pakai `/evolve`.
 
-**Hasil akhirnya:** Laporan bahasa sederhana (maksimal 20 temuan bernomor), ringkasan utang `shortcut:` dan arsitektur, serta pilihan untuk langsung membawa temuan yang kamu pilih balik ke tahap **Plan** (atau vonis `Healthy. Nothing to fix.`).
+**Hasil akhirnya:** Laporan bahasa sederhana (maksimal 20 temuan bernomor), ringkasan utang `shortcut:` dan arsitektur, serta pilihan untuk membawa temuan yang kamu pilih ke **Plan** (`/compass`) atau **Build** (`repro`) (atau vonis `Healthy. Nothing to fix.`).
 
 > **Contoh prompt:** `/checkup Audit repo API toko buku ini dan daftarkan catatan shortcut yang belum punya syarat upgrade.`
 > **Yang terjadi selanjutnya:** Agen memetakan titik masuk kode tanpa mengedit file, menjalankan pemindaian, mencetak temuan bernomor, lalu menanyakan temuan mana yang mau dibawa kembali ke Plan.
@@ -280,7 +280,7 @@ flowchart TB
 
 #### `/evolve`
 
-**Buat apa:** Retrospektif untuk memperkuat sistem kerja supaya kesalahan yang sama tidak terulang lagi. Agen menggali sesi obrolan, commit, atau komentar PR untuk mencari pola kesalahan berulang (minimal 2 kejadian atau 1 nyaris fatal), lalu mengubahnya menjadi pagar paling kuat: arsitektur/tipe data → linter/hook otomatis → tes perilaku → `CODING_STANDARDS.md` → baru terakhir aturan teks. Sekaligus memangkas instruksi usang yang cuma bikin penuh.
+**Buat apa:** Retrospektif untuk memperkuat sistem kerja supaya kesalahan yang sama tidak terulang lagi. Agen menggali sesi obrolan saat ini maupun lintas proyek/agen, commit, atau komentar PR untuk mencari pola kesalahan berulang (minimal 2 kejadian atau 1 nyaris fatal), lalu mengubahnya menjadi pagar paling kuat: arsitektur/tipe data → linter/hook otomatis → tes perilaku → `CODING_STANDARDS.md` → baru terakhir aturan teks. Sekaligus memangkas instruksi usang yang cuma bikin penuh.
 
 **Kapan dipakai:** Pakai setelah sesi kerja yang berantakan atau saat kesalahan yang sama muncul berkali-kali. Untuk audit bug kode produk pakai `/checkup`, dan untuk setup awal repo pakai `/setup-hanster`.
 

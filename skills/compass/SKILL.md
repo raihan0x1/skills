@@ -53,8 +53,16 @@ Model all open choices as a **design tree** where settled decisions unlock downs
 
 ## 4. Multi-session fog mode (huge or greenfield initiatives)
 
-When the problem is too big or foggy to resolve in one session, switch to a **Decision Map** (format in [domain-formats.md](./references/domain-formats.md)): record `Destination`, `Settled decisions`, `Fog (not yet specified)`, and `Out of scope`, then resolve **one decision branch at a time** across sessions without starting implementation prematurely.
+When the problem is too big or foggy to resolve in one session, switch to a **Decision Map** (format in [domain-formats.md](./references/domain-formats.md)): record `Destination`, `Settled decisions`, `Open decisions (sharp questions)`, `Fog (not yet specified)`, `What I need from you` *(omit if nothing external is needed)*, and `Out of scope`, then resolve **one decision branch at a time** across sessions without starting implementation prematurely.
 
 ## Stop Point
 
-Do not edit application code or run implementation steps during `/compass`. When the frontier is empty, summarize all settled decisions, updated glossary terms/ADRs, and explicit out-of-scope items, then wait for the user's confirmation before handing off to `/slice` (multi-slice work) or `forge` / `recast` (single-session build).
+Do not edit application code or run implementation steps during `/compass`. When the frontier is empty, summarize all settled decisions, updated glossary terms/ADRs, and explicit out-of-scope items.
+
+Whenever the plan needs external prerequisites from the user (API keys, accounts, paid services, hardware, or human decisions), add a concise **What I need from you** list — one item per prerequisite:
+
+```text
+- **<item>**: <what it is for>. Free alternative: <option or none>. Runs locally: <yes (local option) | no>. Needed: <now | before which step>.
+```
+
+Omit **What I need from you** if nothing external is needed. Wait for the user's confirmation, then end with the concrete next command (`Next: /slice` for multi-slice work, or `forge` / `recast` for a single-session build; use `$` on Codex).

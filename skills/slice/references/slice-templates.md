@@ -35,6 +35,7 @@
 
 - **Spec:** <spec link or path>
 - **Blocked by:** <none | ticket titles>
+- **Needs from you:** <external key, account, service, hardware, or human decision (with free/local option) | none>
 
 ## Behavioral Goal
 <One thin vertical slice working end-to-end.>
