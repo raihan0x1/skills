@@ -35,7 +35,7 @@ Inspect `git log --oneline -n 40` to locate active churn hotspots (avoid auditin
 
 ### D. Observability & Verified Production Intake
 - Check critical failure paths for blind spots: swallowed errors, missing structured error context, missing health/readiness checks, or unmonitored background failures.
-- When the user passes incoming bug reports, GitHub issues, Sentry/PostHog logs, or recurring PR review themes, **verify each candidate against the live codebase** (`file` / `already-fixed` / `duplicate` / `noise`) so only real, verified items enter Plan.
+- When the user passes incoming bug reports, GitHub issues, Sentry/PostHog logs, or recurring PR review themes, **verify each candidate against the live codebase** (`confirmed` / `already-fixed` / `duplicate` / `noise`) so only real, verified items enter Plan.
 
 ## 3. Plain-Language Report & Loop Back to Plan
 
@@ -43,4 +43,4 @@ Inspect `git log --oneline -n 40` to locate active churn hotspots (avoid auditin
 2. Present ranked findings in up to three groups (**Must fix**, **Should fix**, **Nice to have** — cap at 20 findings, noting how many smaller ones were omitted), numbered continuously so the user can pick *"fix 1 and 4"*. Each finding uses 4 short parts: **What this is / Problem / Fix / If we skip it**.
 3. Append concise **Shortcut Debt**, **Architecture Deepening**, and **Observability / Intake** summaries (omit empty sections).
 4. End with `Verdict:` (healthy or what to fix first), `Lean:` potential line/dependency savings if applicable, and `Not checked:` naming what was not read or run.
-5. Offer to take any chosen finding straight into **Plan** (`/compass` or `repro`). If nothing needs changing, say **`Healthy. Nothing to fix.`** and state what was checked.
+5. Offer to take any chosen finding into **Plan** (`/compass`) or **Build** (`repro` for a concrete bug or slowness). If nothing needs changing, say **`Healthy. Nothing to fix.`** and state what was checked.

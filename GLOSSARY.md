@@ -33,7 +33,7 @@ One of the six end-to-end engineering stages (**Plan**, **Design**, **Build**, *
 _Avoid_: Phase, step, lane
 
 **Project Blueprint**:
-The per-project files and automated checks prepared by **Ask Hanster** according to the detected tech stack (`AGENTS.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, `CONSTRAINTS.md`, `DESIGN.md`, and `docs/adr/`).
+The per-project files and automated checks prepared by **Setup Hanster** (`/setup-hanster`) according to the detected tech stack (`AGENTS.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, `CONSTRAINTS.md`, `DESIGN.md`, `docs/agents/tracker.md`, and `docs/adr/`).
 _Avoid_: Repo config, dotfiles, boilerplate
 
 **Stack Guide**:

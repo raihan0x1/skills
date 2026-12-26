@@ -53,7 +53,7 @@ Model all open choices as a **design tree** where settled decisions unlock downs
 
 ## 4. Multi-session fog mode (huge or greenfield initiatives)
 
-When the problem is too big or foggy to resolve in one session, switch to a **Decision Map** (format in [domain-formats.md](./references/domain-formats.md)): record `Destination`, `Settled decisions`, `Fog (not yet specified)`, and `Out of scope`, then resolve **one decision branch at a time** across sessions without starting implementation prematurely.
+When the problem is too big or foggy to resolve in one session, switch to a **Decision Map** (format in [domain-formats.md](./references/domain-formats.md)): record `Destination`, `Settled decisions`, `Open decisions (sharp questions)`, `Fog (not yet specified)`, and `Out of scope`, then resolve **one decision branch at a time** across sessions without starting implementation prematurely.
 
 ## Stop Point
 

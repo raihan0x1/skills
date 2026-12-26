@@ -36,5 +36,5 @@ All 14 skills use unique one-word names (except `ask-hanster` and `setup-hanster
 | Global standing rules | `rules/AGENTS.md` | Smallest-complete-change ladder, `shortcut:` debt, core engineering principles, Stop Points & Unattended / AFK Runs |
 | Project Blueprint | Created per repo by `/setup-hanster` | `AGENTS.md`, `CODING_STANDARDS.md`, `CONSTRAINTS.md`, `DESIGN.md` (UI), `docs/agents/tracker.md`, lazy `GLOSSARY.md` & `docs/adr/` |
 | Codebase Map | `scripts/codebase-map.mjs` | Zero-dependency `<2KB` export/symbol map so agents reuse existing helpers first |
-| Security Guard Hooks | `hooks/guard-*.mjs` | Fail-open deterministic guards: hard `deny` on secrets & catastrophic deletes; interactive `ask` on Antigravity/Claude (`deny` on Codex) for outside deletes & main/force pushes |
+| Security Guard Hooks | `hooks/guard-*.mjs` | Fail-open deterministic guards: hard `deny` on secrets & catastrophic deletes; interactive `ask` on Claude Code only (`deny` on Antigravity, Codex, and OpenCode) for outside deletes & main/force pushes |
 | Stack Guides (on-demand) | `guides/{typescript-react,python,postgres-supabase,rust}.md` | Concise stack references loaded only when working on that stack (zero extra items in global skill menu) |

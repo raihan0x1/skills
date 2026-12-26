@@ -16,7 +16,7 @@ End with `<N> markers, <M> with no trigger.` (or `No shortcut debt. Clean ledger
 
 ## 3. Verified Production / Issue Intake Verdicts
 Before turning any incoming alert, user report, or issue into a planned task, classify it from real code:
-- **`confirmed`** — reproducible or clearly present on current `HEAD`; ready for `/compass` or `repro`.
+- **`confirmed`** — reproducible or clearly present on current `HEAD`; ready for **Plan** (`/compass`) or **Build** (`repro`).
 - **`already-fixed`** — fixed in a newer commit/PR (cite SHA/PR).
 - **`duplicate`** — same root cause as an existing open issue/finding.
-- **`noise / needs-info`** — missing repro evidence or outside repo scope.
+- **`noise`** — missing repro evidence, needs info, or outside repo scope.
