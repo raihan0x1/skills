@@ -6,7 +6,7 @@ import {
   emitAllow, emitDeny, isFileTool, isShellTool, parseEvent, readHookPayload, splitShellSegments, unwrapCommandTokens,
 } from './lib.mjs';
 
-const SAFE_ENV_NAMES = /^\.env\.(example|sample|template|dist|schema)$/i;
+const SAFE_ENV_NAMES = /^\.env(?:\..+)?\.(example|sample|template|dist|schema)$/i;
 const SAFE_SSH_FILES = /(^|[\\/])\.ssh[\\/](config|known_hosts|authorized_keys|.*\.pub)$/i;
 const SENSITIVE_BASENAMES = [
   /^\.env(\..+)?$/i,
@@ -52,6 +52,76 @@ const SAFE_METADATA_ONLY_RE = /^\s*(ls|stat|test|\[)\b/;
 // Only the filter word itself is dropped, so every file argument, redirect, and other command is still checked.
 const SHELL_WORD_RE = /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\])+/g;
 const JQ_OPTION_VALUES = { '--arg': 2, '--argjson': 2, '--slurpfile': 2, '--rawfile': 2, '--indent': 1, '--library-path': 1, '-L': 1 };
+const EXCLUDE_ATTACHED_RE = /^--(?:exclude|exclude-dir|exclude-pattern|ignore|ignore-dir|ignore-pattern)=/;
+const EXCLUDE_FLAG_RE = /^--(?:exclude|exclude-dir|exclude-pattern|ignore|ignore-dir|ignore-pattern)$/;
+const EXCLUDE_SPACE_FLAG_COMMANDS = new Set([
+  'rsync', 'tar', 'gtar', 'grep', 'egrep', 'fgrep', 'ggrep', 'diff', 'gdiff',
+  'ls', 'gls', 'tree', 'du', 'fd', 'rclone', 'ag', 'ack',
+]);
+const INTERPRETER_COMMANDS = new Set([
+  'sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'python', 'python3', 'node', 'ruby', 'perl', 'eval', 'exec',
+]);
+
+function unquoteShellWord(word) {
+  let out = '';
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < word.length; i++) {
+    const ch = word[i];
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && !inSingle) {
+      escaped = true;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      inSingle = !inSingle;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+// Outside single quotes the shell can still evaluate `$(...)`, backticks, or unquoted `<(...)`/`>(...)`.
+function hasShellExpansion(word) {
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < word.length; i++) {
+    const ch = word[i];
+    const next = word[i + 1];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && !inSingle) {
+      escaped = true;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      inSingle = !inSingle;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+      continue;
+    }
+    if (!inSingle) {
+      if (ch === '`' || (ch === '$' && next === '(')) return true;
+      if (!inDouble && (ch === '<' || ch === '>') && next === '(') return true;
+    }
+  }
+  return false;
+}
 
 function findJqFilter(words) {
   const [name, ...args] = unwrapCommandTokens(words);
@@ -73,10 +143,51 @@ function dropJqFilters(command) {
     .map((segment) => {
       const words = segment.match(SHELL_WORD_RE) || [];
       const filter = findJqFilter(words);
-      // Outside single quotes the shell can still run `$(cat server.key)` inside the filter.
-      if (!filter || /\$\(|`/.test(filter.replace(/'[^']*'/g, ''))) return segment;
+      if (!filter || hasShellExpansion(filter)) return segment;
       words.splice(words.indexOf(filter), 1);
       return words.join(' ');
+    })
+    .join('\n');
+}
+
+// Pattern-only exclude/ignore flags (never --exclude-from / --ignore-file, which read the file) do not open secrets.
+function dropExcludeFlags(command) {
+  return splitShellSegments(command)
+    .map((segment) => {
+      const words = segment.match(SHELL_WORD_RE) || [];
+      const [cmdName] = unwrapCommandTokens(words);
+      if (!cmdName || INTERPRETER_COMMANDS.has(cmdName)) return segment;
+      const kept = [];
+      let afterDoubleDash = false;
+      let changed = false;
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        const unquoted = unquoteShellWord(w);
+        if (unquoted === '--') {
+          afterDoubleDash = true;
+          kept.push(w);
+          continue;
+        }
+        if (!afterDoubleDash && !hasShellExpansion(w)) {
+          if (EXCLUDE_ATTACHED_RE.test(unquoted)) {
+            changed = true;
+            continue;
+          }
+          if (
+            EXCLUDE_SPACE_FLAG_COMMANDS.has(cmdName) &&
+            EXCLUDE_FLAG_RE.test(unquoted) &&
+            i + 1 < words.length &&
+            !/^(\d*|&)[<>]/.test(words[i + 1]) &&
+            !hasShellExpansion(words[i + 1])
+          ) {
+            changed = true;
+            i++;
+            continue;
+          }
+        }
+        kept.push(w);
+      }
+      return changed ? kept.join(' ') : segment;
     })
     .join('\n');
 }
@@ -115,7 +226,7 @@ export function checkSecretsEvent(ev) {
     if (!READ_COMMAND_RE.test(cmd) && !/<[\s]*[^\s]/.test(cmd) && !/\b(python|python3|node|ruby|perl)\b/.test(cmd)) {
       return null;
     }
-    const tokens = dropJqFilters(dropNoteBody(cmd)).match(TOKEN_RE) || [];
+    const tokens = dropExcludeFlags(dropJqFilters(dropNoteBody(cmd))).match(TOKEN_RE) || [];
     for (const tok of tokens) {
       // Also split quoted strings on whitespace and punctuation so `bash -c "cat .env"` and `python3 -c "open('.env')"` cannot bypass tokenization.
       const subParts = tok.split(/[\s'"()\[\],`]+/).filter(Boolean);

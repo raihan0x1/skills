@@ -196,6 +196,21 @@ export async function runRecastCoreTests() {
     const scanOut = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), uiDir, '--json'));
     assert.deepEqual(scanOut.undefined_css_vars, ['--border-subtle']);
     assert.equal(scanOut.frontend_ux_lint_counts['undefined-css-var'], 1);
+    assert.equal(scanOut.design_md_present, false, 'design_md_present should be false when no DESIGN.md exists');
+
+    // Monorepo docs/DESIGN.md discovery at ../docs/DESIGN.md and ../../docs/DESIGN.md
+    const monoRoot = join(work, 'mono');
+    const monoUi = join(monoRoot, 'apps/web');
+    const monoSrc = join(monoUi, 'src');
+    mkdirSync(join(monoRoot, 'docs'), { recursive: true });
+    mkdirSync(monoSrc, { recursive: true });
+    writeFileSync(join(monoRoot, 'docs/DESIGN.md'), '# Design System\n');
+    writeFileSync(join(monoSrc, 'App.tsx'), 'export function App() { return <div className="h-28 w-28 animate-pulse rounded-full" />; }\n');
+    const scanMonoOneUp = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), join(monoRoot, 'apps'), '--json'));
+    assert.equal(scanMonoOneUp.design_md_present, true, 'slop-scan must detect ../docs/DESIGN.md');
+    const scanMonoTwoUp = JSON.parse(runNode(join(SCRIPTS_DIR, 'slop-scan.mjs'), monoUi, '--json'));
+    assert.equal(scanMonoTwoUp.design_md_present, true, 'slop-scan must detect ../../docs/DESIGN.md');
+    assert.equal(scanMonoTwoUp.slop_counts['pulsing-dot'] ?? 0, 0, 'large 112px skeleton circle must not trigger pulsing-dot');
 
     // Palette objects written to inline variables: excuse matching keys only, and list what was excused
     const jsDir = join(work, 'js-ui');
