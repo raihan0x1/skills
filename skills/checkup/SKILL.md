@@ -1,6 +1,6 @@
 ---
 name: checkup
-description: Read-only whole-repo health audit answering "what is wrong with this repo?": 6-dimension bug/security/scale/lean audit, shortcut debt ledger, churn-scoped architecture deepening report, and observability/issue intake feeding back to Plan.
+description: 'Read-only whole-repo health audit answering "what is wrong with this repo?": 6-dimension bug/security/scale/lean audit, shortcut debt ledger, churn-scoped architecture deepening report, and observability/issue intake feeding back to Plan.'
 disable-model-invocation: true
 ---
 

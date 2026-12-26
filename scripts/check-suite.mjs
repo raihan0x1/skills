@@ -102,6 +102,12 @@ export function checkSuite(root = REPO_ROOT) {
     if (!fm.fields.description) {
       errors.push(`${slug}/SKILL.md is missing a frontmatter description.`);
     }
+    // Installers parse strict YAML and silently skip the skill when an unquoted value contains ": " or " #".
+    for (const [key, value] of Object.entries(fm.fields)) {
+      if (!/^["'|>]/.test(value) && /:(\s|$)|\s#/.test(value)) {
+        errors.push(`${slug}/SKILL.md frontmatter "${key}" must be quoted: it contains ": " or " #".`);
+      }
+    }
 
     const mdManual = /disable-model-invocation:\s*true/i.test(fm.raw);
     const expectedTier = EXPECTED_TIERS.get(slug);
