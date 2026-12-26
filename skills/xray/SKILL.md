@@ -37,4 +37,4 @@ Read `GLOSSARY.md` and `docs/adr/` first if the repository has them, and use the
 
 - Open with the direct answer in 1–3 sentences.
 - Show evidence (`file:line`, commit SHA, or verified primary source) and label any inference or gap honestly.
-- End with concrete implications if the user is about to edit this area (callers to update, invariants to preserve, or tests covering it).
+- End with concrete implications if the user is about to edit this area (callers to update, invariants to preserve, or tests covering it), plus the concrete next step (`/compass`, `repro`, `forge`, or `No edit needed`).

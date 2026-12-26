@@ -55,3 +55,4 @@ If **two fixes sharing one assumption** fail the same check, **stop immediately*
 1. Re-run the **original un-minimised reproduction** and the project test suite.
 2. Grep for `[DEBUG-` and remove every temporary log, script, or scratch artifact.
 3. Report: exact reproduction command, winning root cause (1–2 sentences), files changed, callers checked, and verified before/after output (suitable for the commit or PR body).
+4. End with the concrete next step: `prove` and `verdict` before shipping (or `/launch` if already verified).

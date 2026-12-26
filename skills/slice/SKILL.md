@@ -40,12 +40,13 @@ For multi-step features or risky migrations, slice the spec into small end-to-en
 - **Riskiest unknown first:** prove the hardest integration or constraint in slice 1 so surprises surface early.
 - **Prefactoring & expand–contract exception:** for wide mechanical renames or breaking schema/API migrations, split into safe green waves (`add new alongside old` → `migrate callers in batches` → `delete old`) so tests stay green after every slice.
 - **Explicit blocking edges:** declare `Blocked by:` links so independent slices can run in parallel cleanly.
+- **User prerequisites per slice:** map each item from `/compass`'s **What I need from you** list (if any) to the exact slice(s) that require it so nothing surprises the user mid-build.
 - **Keep each slice self-contained:** title, behavioral goal, acceptance checks, edge cases, and pointers to the parent spec/ADRs.
 
 ## 5. Stop Point — Approve before publishing
 
-Show the spec summary and slice dependency list (size, order, blocking edges) and ask the user to confirm, merge, or split any slice **before** creating tracker issues or files.
+Show the spec summary and slice dependency list (size, order, blocking edges, and any user prerequisites) and ask the user to confirm, merge, or split any slice **before** creating tracker issues or files.
 
 Once approved:
 - Publish to the configured tracker (creating parent spec + child slices and wiring blocking links), or write numbered files under `.scratch/<feature>/spec.md` and `.scratch/<feature>/issues/01-<slug>.md` when working locally.
-- Close with a phase-boundary handoff note: suggest starting fresh context per slice when executing with `forge` (or `recast` for UI slices).
+- Close with a phase-boundary handoff note suggesting a fresh context per slice, and end with the concrete next action naming the first slice (e.g. `Next: run forge on .scratch/<feature>/issues/01-<slug>.md`, or `recast` for a UI slice).

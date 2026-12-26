@@ -61,5 +61,6 @@ End with:
 - `Verdict:` `Ship.` or `Fix <numbers> first.`
 - `Lean: -<N> lines possible.` *(only if lean findings exist)*
 - `Not checked:` one honest line if something important could not be verified.
+- `Next:` `/launch` when `Ship.` (or `forge` / `repro` on the numbered findings when `Fix <numbers> first.`).
 
 If nothing is wrong, state `What this change does:`, then `Looks good. Ship.` plus one line on what you checked. Zero findings is a valid result.

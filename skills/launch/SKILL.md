@@ -51,3 +51,5 @@ Always pause and obtain explicit user approval before:
 - Pushing to a remote or protected branch,
 - Merging a PR, publishing a package, or deploying to production,
 - Running any irreversible migration or customer-facing cutover.
+
+When pausing, state in one plain sentence what will run once approved. After the release completes, end with the concrete next step (`Next: forge` on the next slice, `/checkup`, or `/evolve` if recurring friction surfaced; use `$` on Codex).

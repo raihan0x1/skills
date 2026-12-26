@@ -36,4 +36,4 @@ If an open question about state transitions, rules, or edge cases cannot be sett
 
 ## Stop Point
 
-Present the settled data shape, interface outline, rejected alternatives, and any 3-gate ADR candidate, then wait for confirmation before handing off to `/slice` or `forge`.
+Present the settled data shape, interface outline, rejected alternatives, and any 3-gate ADR candidate, then wait for confirmation. Once confirmed, end with the concrete next step (`Next: /slice` for multi-slice work, or `forge` to implement directly; use `$` on Codex).

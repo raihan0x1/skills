@@ -8,11 +8,11 @@ disable-model-invocation: true
 
 Answer in the user's language. Improve the **engineering environment, checks, and skills** so the same class of mistake cannot repeat — never just pile more prose onto `AGENTS.md`.
 
-Read [gate-hierarchy.md](./references/gate-hierarchy.md) for the enforcement ladder, reviewer-vs-implementer placement rule, and prose-pruning checklist.
+Read [gate-hierarchy.md](./references/gate-hierarchy.md) for the enforcement ladder, reviewer-vs-implementer placement rule, and prose-pruning checklist. When asked to mine a session from another project or agent, read [session-sources.md](./references/session-sources.md) first.
 
 ## 1. Mine Real Evidence (Skip One-Off Glitches)
 
-Inspect the current session (or recent commits, reverts, PR review comments, and session logs if pointed to them) for **recurring failure classes** (2+ occurrences, or 1 severe near-miss):
+When the user points to another chat, project, or agent transcript, locate and read that session via [session-sources.md](./references/session-sources.md) instead of guessing from memory; otherwise inspect the current session, recent commits, reverts, and PR review comments for **recurring failure classes** (2+ occurrences, or 1 severe near-miss):
 - Places where the agent got lost navigating the codebase,
 - Mechanical mistakes that slipped past missing lint, typecheck, or hook checks,
 - Judgement mistakes that kept showing up during review,
@@ -45,4 +45,4 @@ Present findings ordered **most severe first**, showing for each item:
 - **Target level** (`Architecture` / `Lint-Hook` / `Test` / `CODING_STANDARDS` / `Skill-Prose` / `Delete bloat`),
 - **Exact proposed change** and **how to verify it catches the old mistake**.
 
-**Wait for explicit user approval** before editing any rule, lint config, hook, or skill file (keep rule/skill changes in their own clean commit separate from feature code).
+**Wait for explicit user approval** before editing any rule, lint config, hook, or skill file (keep rule/skill changes in their own clean commit separate from feature code). Once approved changes are applied and verified, end with the concrete next command (`Next: /launch` to ship the commit, or return to the feature task; use `$` on Codex).

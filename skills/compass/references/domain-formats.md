@@ -57,6 +57,8 @@ Keep the map as a concise index (1 line per decision), stored in the project tra
   - <Decision title> *(blocked by: <none | title>)*
 - **Fog (not yet specified):**
   - <Unknown area — cannot phrase sharply yet>
+- **What I need from you** *(omit if nothing external is needed)*:
+  - **<Item>:** <what it is for>. Free alternative: <option | none>. Runs locally: <yes (local option) | no>. Needed: <now | before which step>.
 - **Out of scope:**
   - <Explicit exclusion>
 ```
