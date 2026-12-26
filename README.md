@@ -126,7 +126,7 @@ Guided front-desk mentor and workflow runner across all 6 stages. Use it when un
 
 #### `/setup-hanster`
 
-Once-per-repo onboarding that detects your stack (TypeScript/React, Python, Postgres/Supabase, Rust), UI surface, verified commands, tracker, and legacy third-party agent clutter, then writes a tailored **Project Blueprint** without touching global config. Run it inside a repository to set up Hanster or clean older boilerplate (`.impeccable/`, `skills-lock.json`, local `.agents/skills/*`, old `docs/agents/*`, duplicated `CLAUDE.md`); use `/evolve` later to adjust rules. After one grouped approval checklist, removed files are backed up outside the repo and you get `AGENTS.md`, `CODING_STANDARDS.md`, optional `CONSTRAINTS.md`, `DESIGN.md` (UI repos), and `docs/agents/tracker.md`.
+Once-per-repo onboarding that detects your stack (TypeScript/React, Python, Postgres/Supabase, Rust), UI surface, verified commands, tracker, and legacy third-party agent clutter, then writes a tailored **Project Blueprint** without touching global config. Run it inside a repository to set up Hanster or clean older boilerplate (`.impeccable/`, `skills-lock.json`, local third-party `.agents/skills/*` while preserving Hanster `verify-*` harnesses, old `docs/agents/*`, duplicated `CLAUDE.md`); use `/evolve` later to adjust rules. After one grouped approval checklist, removed files are backed up outside the repo and you get `AGENTS.md`, `CODING_STANDARDS.md`, optional `CONSTRAINTS.md`, `DESIGN.md` (UI repos), and `docs/agents/tracker.md`.
 
 > **Example:** `/setup-hanster Set up this storefront repo and keep our CODING_STANDARDS.md.`
 > **Next:** Audits stack and legacy files silently, then shows an approval checklist before touching anything.
@@ -146,7 +146,7 @@ Strictly read-only codebase walkthrough, git/PR history lookup, primary-source l
 
 #### `/compass`
 
-Turns raw ideas into shared engineering understanding before writing code. Its strength is relentless design-tree interviewing: after reading the repo first, it asks numbered frontier questions (with recommendations) across as many rounds as needed until every open decision and edge case is settled. Use it before new features or fuzzy changes; jump to `/slice` if decisions are settled, or `recast` for UI polish. You get a settled-decision summary, terms added to `GLOSSARY.md`, qualifying 3-gate ADRs in `docs/adr/`, or a multi-session **Decision Map** — with zero code edits.
+Turns raw ideas into shared engineering understanding before writing code. Its strength is relentless design-tree interviewing: after reading the repo first, it asks numbered frontier questions (with recommendations) across as many rounds as needed until every open decision and edge case is settled. Use it before new features or fuzzy changes; jump to `/slice` if decisions are settled, or `recast` for UI polish. You get a settled-decision summary (plus a **What I need from you** list with free/local options when external keys, services, or decisions are needed), terms added to `GLOSSARY.md`, qualifying 3-gate ADRs in `docs/adr/`, or a multi-session **Decision Map** — with zero code edits.
 
 > **Example:** `/compass Add team seat billing; not sure how mid-cycle upgrades should work.`
 > **Next:** Reads billing code, then grills you round by round until zero decisions remain.
@@ -155,7 +155,7 @@ Turns raw ideas into shared engineering understanding before writing code. Its s
 
 #### `/slice`
 
-Turns settled decisions into a seam-first spec and thin vertical tracer-bullet slices sized to one fresh context window each. Use it right after `/compass` for multi-step features or risky expand–contract migrations; run `/compass` first if choices remain open, or `blueprint` when comparing module architectures. You agree on 1–2 test seams first, review a compact spec (problem, observable behavior, contracts, five likely failure inputs, out of scope), and after Stop Point approval get dependency-ordered tickets (`Blocked by:`) in your tracker or `.scratch/<feature>/` ready for `forge` or `recast`.
+Turns settled decisions into a seam-first spec and thin vertical tracer-bullet slices sized to one fresh context window each. Use it right after `/compass` for multi-step features or risky expand–contract migrations; run `/compass` first if choices remain open, or `blueprint` when comparing module architectures. You agree on 1–2 test seams first, review a compact spec (problem, observable behavior, contracts, five likely failure inputs, out of scope), and after Stop Point approval get dependency-ordered tickets (`Blocked by:` and per-slice user prerequisites) in your tracker or `.scratch/<feature>/` ready for `forge` or `recast`.
 
 > **Example:** `/slice Turn our settled seat-billing decisions into a spec and slices in .scratch/seat-billing.`
 > **Next:** Proposes test seams, drafts the spec and ordered slices (riskiest unknown first), and waits for approval.
@@ -237,7 +237,7 @@ Shepherds verified branches from PR authoring through rollout and rollback safet
 
 #### `/checkup`
 
-Read-only whole-repo health audit answering "what is wrong with this repo?". Runs up to four scans: 6-dimension quality/risk audit, `shortcut:` debt ledger (flagging markers missing an upgrade trigger), churn-scoped architecture deepening survey, and observability plus live-verified bug/issue intake. Use it periodically, on inherited repos, or to triage bug reports; use `verdict` for one PR diff, `xray` to learn code, or `/evolve` for recurring process mistakes. You get up to 20 numbered findings, debt/deepening summaries, and a handoff of your chosen finding back into **Plan** (or `Healthy. Nothing to fix.`).
+Read-only whole-repo health audit answering "what is wrong with this repo?". Runs up to four scans: 6-dimension quality/risk audit, `shortcut:` debt ledger (flagging markers missing an upgrade trigger), churn-scoped architecture deepening survey, and observability plus live-verified bug/issue intake. Use it periodically, on inherited repos, or to triage bug reports; use `verdict` for one PR diff, `xray` to learn code, or `/evolve` for recurring process mistakes. You get up to 20 numbered findings, debt/deepening summaries, and a handoff of your chosen finding to **Plan** (`/compass`) or **Build** (`repro`) (or `Healthy. Nothing to fix.`).
 
 > **Example:** `/checkup Audit this bookstore API repo and list shortcut debt missing triggers.`
 > **Next:** Maps entry points read-only, prints numbered findings, and asks which one enters Plan.
@@ -246,12 +246,12 @@ Read-only whole-repo health audit answering "what is wrong with this repo?". Run
 
 #### `/evolve`
 
-Retrospective and structural self-improvement. Mines sessions, commits, or PR reviews for recurring failure classes (2+ occurrences or 1 severe near-miss) and converts them into the strongest durable gate — architecture → types/lint/hooks → behavior tests → `CODING_STANDARDS.md` → prose last — while pruning stale doc bloat. Use it after repeated mistakes; use `/checkup` for product code audits and `/setup-hanster` for initial repo setup. You get ranked proposals showing evidence, target gate level, exact change, and verification plan, pausing before editing any rule, hook, or skill.
+Retrospective and structural self-improvement. Mines current or cross-project/cross-agent sessions, commits, or PR reviews for recurring failure classes (2+ occurrences or 1 severe near-miss) and converts them into the strongest durable gate — architecture → types/lint/hooks → behavior tests → `CODING_STANDARDS.md` → prose last — while pruning stale doc bloat. Use it after repeated mistakes; use `/checkup` for product code audits and `/setup-hanster` for initial repo setup. You get ranked proposals showing evidence, target gate level, exact change, and verification plan, pausing before editing any rule, hook, or skill.
 
 > **Example:** `/evolve Three PRs missed tenant filters on new queries; turn this into a gate and trim AGENTS.md.`
 > **Next:** Traces evidence, proposes a type/test gate plus doc cuts, and waits for your approval.
 
-[Skill instructions](./skills/evolve/SKILL.md) · [Gate hierarchy](./skills/evolve/references/gate-hierarchy.md)
+[Skill instructions](./skills/evolve/SKILL.md) · [Gate hierarchy](./skills/evolve/references/gate-hierarchy.md) · [Session sources](./skills/evolve/references/session-sources.md)
 
 ## Non-Skill Guardrails
 
