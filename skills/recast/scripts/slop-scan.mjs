@@ -48,7 +48,6 @@ const WAVE2_RULES = [
   { id: 'border-l-stripe', re: /\bborder-[lr]-(?:2|4|8)\b/g, msg: 'Colored left/right accent border stripe' },
   { id: 'tracked-caps', re: /\buppercase\b[^"'\n]{0,40}\btracking-(?:wider|widest)\b|\btracking-(?:wider|widest)\b[^"'\n]{0,40}\buppercase\b|letter-spacing\s*[:=]\s*["']?(?:0\.0[89]em|0\.[1-9]\d*em|[1-9](?:\.\d+)?(?:px)?)["']?[^>]*>[A-Z0-9\s.&·/-]{6,}</g, msg: 'Tracked uppercase eyebrow/label' },
   { id: 'backdrop-blur', re: /\bbackdrop-blur(?:-[a-z0-9]+)?\b|backdrop-filter\s*:\s*blur/g, msg: 'backdrop-blur usage (check dose cap)' },
-  { id: 'pulsing-dot', re: /\banimate-(?:pulse|ping)\b[^"'\n]{0,60}\brounded-full\b|\brounded-full\b[^"'\n]{0,60}\banimate-(?:pulse|ping)\b|<circle\b[^>]*class\s*=\s*["'][^"']*pulse[^"']*["']/gi, msg: 'Pulsing/pinging status dot' },
   { id: 'cream-editorial', re: /#(?:f4f1ea|faf8f5|fdfbf7|f7f4ee)\b|Instrument\s+Serif/gi, msg: 'Wave-2 cream/Instrument-Serif template signature' },
   { id: 'three-card-grid', re: /\b(?:sm:|md:|lg:)?grid-cols-3\b/g, msg: '3-column symmetric grid (verify not AI card trio filler)' },
   { id: 'hype-copy', re: /\b(?:supercharge|seamless(?:ly)?|revolutionize|game-changing|unlock the power|AI-powered)\b/gi, msg: 'AI hype copy' },
@@ -149,6 +148,38 @@ function detectConditionalTableActions(content) {
   return count;
 }
 
+const SMALL_DOT_W_RE = /(?:^|[\s:])w-(?:0\.5|1|1\.5|2|2\.5|3|3\.5|4|\[(?:[1-9]|1[0-6])px\])(?=$|\s)/;
+const SMALL_DOT_H_RE = /(?:^|[\s:])h-(?:0\.5|1|1\.5|2|2\.5|3|3\.5|4|\[(?:[1-9]|1[0-6])px\])(?=$|\s)/;
+const SMALL_DOT_SIZE_RE = /(?:^|[\s:])size-(?:0\.5|1|1\.5|2|2\.5|3|3\.5|4|\[(?:[1-9]|1[0-6])px\])(?=$|\s)/;
+const LARGE_FIXED_SIZE_RE = /(?:^|[\s:])(?:w|h|size)-(?:[5-9](?:\.\d+)?|[1-9]\d+(?:\.\d+)?|\d+\/\d+|screen|\[(?:1[7-9]|[2-9]\d|[1-9]\d{2,})px\]|\[(?:1\.[1-9]|[2-9]|\d{2,})rem\])(?=$|\s)/;
+
+function detectPulsingDots(content) {
+  let count = 0;
+  const seenSpans = new Set();
+  for (const m of content.matchAll(/\banimate-(pulse|ping)\b/gi)) {
+    let start = m.index;
+    while (start > 0 && !/["'\n`<>]/.test(content[start - 1])) start--;
+    let end = m.index + m[0].length;
+    while (end < content.length && !/["'\n`<>]/.test(content[end])) end++;
+    const key = `${start}:${end}`;
+    if (seenSpans.has(key)) continue;
+    seenSpans.add(key);
+    const span = content.slice(start, end);
+    if (!/\brounded-full\b/i.test(span)) continue;
+    if (LARGE_FIXED_SIZE_RE.test(span)) continue;
+    const isSmallDot = SMALL_DOT_SIZE_RE.test(span) || (SMALL_DOT_W_RE.test(span) && SMALL_DOT_H_RE.test(span));
+    if (isSmallDot || m[1].toLowerCase() === 'ping') count++;
+  }
+  for (const m of content.matchAll(/<circle\b([^>]*)>/gi)) {
+    const attrs = m[1] || '';
+    if (!/\bclass\s*=\s*["'][^"']*pulse[^"']*["']/i.test(attrs)) continue;
+    const rM = attrs.match(/\br\s*=\s*["']?([\d.]+)/i);
+    if (rM && Number(rM[1]) > 10) continue;
+    count++;
+  }
+  return count;
+}
+
 function detectSvgSlop(content) {
   let systemFontHero = 0;
   let chipStrip = 0;
@@ -237,6 +268,12 @@ function scanSource(content, rel) {
     if (dotCount >= 3) {
       hits['middle-dot-chain'] = dotCount;
       wave2Tells.add('middle-dot-chain');
+    }
+
+    const pulsingDots = detectPulsingDots(content);
+    if (pulsingDots > 0) {
+      hits['pulsing-dot'] = pulsingDots;
+      wave2Tells.add('pulsing-dot');
     }
 
     const svgSlop = detectSvgSlop(content);
@@ -578,7 +615,11 @@ export function scanDir(targetDir) {
   }
 
   const designMdPresent = [root, dirname(root), dirname(dirname(root))].some(
-    (d) => existsSync(join(d, 'DESIGN.md')) || existsSync(join(d, 'design.md')),
+    (d) =>
+      existsSync(join(d, 'DESIGN.md')) ||
+      existsSync(join(d, 'design.md')) ||
+      existsSync(join(d, 'docs', 'DESIGN.md')) ||
+      existsSync(join(d, 'docs', 'design.md')),
   );
   const lucideDefaultStrokeWarning = lucideFiles > 0 && lucideWithStroke === 0;
 
@@ -725,6 +766,29 @@ function selfTest() {
   const schemaApi = scanSource('export type BotResult = { Bot: string; Sparkles: boolean };', 'src/api/schema.d.ts');
   if (schemaApi.hits['ai-cliche-icons']) {
     throw new Error('Self-test failed: non-UI src/api/schema.d.ts should not trigger ai-cliche-icons');
+  }
+  // Regression test: large circular/pill skeleton loaders must NOT trigger pulsing-dot, while small dots still do
+  const skeletonMarkup = `
+    <div className="h-28 w-28 animate-pulse rounded-full bg-muted" />
+    <div className="h-12 w-12 rounded-full animate-pulse bg-muted" />
+    <div className="size-16 rounded-full animate-pulse bg-muted" />
+    <div className="h-4 w-32 rounded-full animate-pulse bg-muted" />
+    <svg><circle class="skeleton-pulse" cx="56" cy="56" r="56"/></svg>
+  `;
+  const skelRes = scanSource(skeletonMarkup, 'src/components/AvatarSkeleton.tsx');
+  if (skelRes.hits['pulsing-dot']) {
+    throw new Error(`Self-test failed: false-positive pulsing-dot on circular skeleton loader (${skelRes.hits['pulsing-dot']})`);
+  }
+  for (const smallDot of [
+    '<span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />',
+    '<span className="w-1.5 h-1.5 rounded-full animate-pulse" />',
+    '<span className="w-4 h-4 rounded-full animate-pulse" />',
+    '<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400" />',
+  ]) {
+    const dotRes = scanSource(smallDot, 'src/components/Status.tsx');
+    if (!dotRes.hits['pulsing-dot']) {
+      throw new Error(`Self-test failed: missed pulsing-dot on ${smallDot}`);
+    }
   }
   // Regression test: per-repo auto snapshot isolation & root-mismatch protection
   const snapA = defaultSnapshotPath('/tmp/repo-alpha/ui');

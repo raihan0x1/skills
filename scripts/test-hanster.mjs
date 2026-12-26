@@ -219,6 +219,81 @@ await test('guard-secrets allows jq fields named key but still blocks key files 
   }
 });
 
+await test('guard-secrets allows exclude/ignore pattern flags referencing .env while strictly blocking direct reads and non-exclude operands', () => {
+  const check = (command) => checkSecretsEvent({ toolName: 'Bash', command, filePath: '', cwd: '/work/repo' });
+  for (const cmd of [
+    "rsync -a --exclude='.env' src/ dst/",
+    'rsync -a --exclude=.env src/ dst/',
+    'rsync -a --exclude=".env" src/ dst/',
+    "rsync -a --exclude '.env' src/ dst/",
+    'rsync -a --exclude .env src/ dst/',
+    "rsync -a --exclude='.env.*' --exclude='.ssh' src/ dst/",
+    'diff -r --ignore=.env a/ b/',
+    "grep -rn --exclude='.env' --exclude-dir='.ssh' needle .",
+    "tar --exclude='.env' -czf out.tgz .",
+    'ls --ignore=.env | head -5',
+    'cat .env.example',
+    'cat *.env.example',
+    'cat .env.local.example',
+  ]) {
+    assert.equal(check(cmd), null, `Expected allow for: ${cmd}`);
+  }
+  for (const cmd of [
+    'cat .env',
+    'cp .env /tmp/x',
+    'head .env',
+    'grep SECRET .env',
+    'rsync -a .env dst/',
+    "rsync -a --exclude='.env' .env dst/",
+    "rsync -a --exclude '.env' .env dst/",
+    'rsync -a --exclude-from=.env src/ dst/',
+    'rg --ignore-file .env SECRET',
+    'rsync -a --include=.env src/ dst/',
+    'rsync -a --exclude="$(cat .env)" src/ dst/',
+    'rsync -a --exclude="\'$(cat .env)\'" src/ dst/',
+    "rsync -a -- --exclude='.env' dst/",
+    'rsync -a --exclude <.env src/ dst/',
+    'cat --exclude .env',
+    "python3 -c \"import sys; print(open(sys.argv[1]).read())\" --exclude=.env",
+  ]) {
+    assert.ok(check(cmd), `Expected deny for: ${cmd}`);
+  }
+
+  // Verify full hook CLI roundtrip in both Antigravity and Claude/Codex protocols
+  assert.deepEqual(
+    runHook('hooks/guard-secrets.mjs', {
+      conversationId: 'c-exclude-allow',
+      cwd: REPO_ROOT,
+      toolCall: { name: 'run_command', args: { CommandLine: "rsync -a --exclude='.env' src/ dst/" } },
+    }),
+    {}
+  );
+  assert.equal(
+    runHook('hooks/guard-secrets.mjs', {
+      conversationId: 'c-exclude-deny',
+      cwd: REPO_ROOT,
+      toolCall: { name: 'run_command', args: { CommandLine: "rsync -a --exclude='.env' .env dst/" } },
+    }).decision,
+    'deny'
+  );
+  assert.deepEqual(
+    runHook('hooks/guard-secrets.mjs', {
+      cwd: REPO_ROOT,
+      tool_name: 'Bash',
+      tool_input: { command: "rsync -a --exclude='.env' src/ dst/" },
+    }),
+    {}
+  );
+  assert.equal(
+    runHook('hooks/guard-secrets.mjs', {
+      cwd: REPO_ROOT,
+      tool_name: 'Bash',
+      tool_input: { command: "rsync -a --exclude='.env' .env dst/" },
+    }).hookSpecificOutput?.permissionDecision,
+    'deny'
+  );
+});
+
 await test('guard-delete-outside hard-denies catastrophic paths, asks on Claude (denies on Antigravity/Codex) for outside paths, and allows workspace/temp subpaths', () => {
   const ws = mkdtempSync(join(tmpdir(), 'hanster-ws-'));
   try {

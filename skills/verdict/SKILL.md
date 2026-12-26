@@ -12,19 +12,19 @@ Read [review-rubric.md](./references/review-rubric.md) for the blast-radius proo
 ## 1. Pin Scope & Form Own Hypotheses First
 
 1. Resolve the exact diff: what the user named (branch, PR, commit range `git diff --merge-base <ref>`, or files), else uncommitted changes, else the last commit. Confirm the diff is non-empty before proceeding.
-2. **Anti-anchoring:** read the spec/ticket (if any) and the raw diff **before** reading the author's PR summary or explanation. Write down 2–4 concrete ways this change could break.
+2. **Anti-anchoring & independent context:** prefer a **fresh, independent reviewer context** (separate subagent or worker) for high-impact changes, releases, or benchmarks so author confirmation bias does not hide obvious defects. Read the spec/ticket (if any) and the raw diff **before** reading the author's PR summary or explanation, and write down 2–4 concrete ways this change could break.
 3. **Read connected code outside the diff:** trace callers of every changed signature, return type, or behavior; read callees, related tests, `CODING_STANDARDS.md`, `CONSTRAINTS.md`, and `GLOSSARY.md`.
 4. **State assumed load:** infer from the repo (README, deploy/queue config) whether this runs for one local user or many concurrent users/processes, and state that assumption in the report.
 
 ## 2. Evaluate Two Separate Axes (Keep Verdicts Unmerged)
 
 ### Axis A — Quality, Safety, Blast Radius & Lean (strict priority order)
-1. **Bug & Boundary:** wrong output, crash, off-by-one (`limit - 1`, `limit`, `limit + 1`), empty/zero/null/timezone edge case, or an untouched caller broken by the change.
+1. **Bug & Boundary:** wrong output, crash, off-by-one (`limit - 1`, `limit`, `limit + 1`), empty/zero/null/timezone edge case, **cross-panel UI & temporal consistency** (timestamps/timezones, matching counts/metrics across panels or screenshots), or an untouched caller broken by the change.
 2. **Risk & Security (diff-scoped):** high-confidence exploitable flaws (injection, auth/tenant bypass, path traversal, leaked secrets, weak crypto/randomness) or data loss (swallowed errors, partial writes without transaction, destructive order).
 3. **Scale & Concurrency:** check-then-write races, N+1 per-item queries, unbounded memory/lists, `O(n^2)` on expected input, per-process state that must be shared.
 4. **Missing Test:** risky new logic (branch, parser, money, auth, data write, bug fix) with no test that fails when it breaks.
 5. **Speed:** real slowdowns on hot paths.
-6. **Lean & Maintainability:** dead code, duplicate helper (name the existing path to reuse), stdlib/native alternative, speculative YAGNI layer, mixed-job function, or Fowler smell (advisory — honor `shortcut:` comments unless expected load crosses their named ceiling; skip anything lint/typecheck enforces).
+6. **Lean & Maintainability:** dead code, **stale scaffold docs/config** (unpruned template `README.md`, `.env.example`, `docker-compose.yml`), duplicate helper (name the existing path to reuse), stdlib/native alternative, speculative YAGNI layer, mixed-job function, or Fowler smell (advisory — honor `shortcut:` comments unless expected load crosses their named ceiling; skip anything lint/typecheck enforces).
 
 ### Axis B — Spec & Scope Compliance (when a spec, issue, or ticket exists)
 Quote the exact requirement and report only:
