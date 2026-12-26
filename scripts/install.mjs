@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  realpathSync,
   renameSync,
   statSync,
   symlinkSync,
@@ -17,6 +18,7 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const SKILLS_ROOT = join(REPO_ROOT, 'skills');
@@ -34,7 +36,7 @@ function agentSkillDirs(home) {
 
 function agentGlobalRuleTargets(home) {
   return {
-    'claude-code': join(home, '.claude', 'hanster-AGENTS.md'),
+    'claude-code': join(home, '.claude', 'rules', 'hanster-AGENTS.md'),
     codex: join(home, '.codex', 'AGENTS.md'),
     antigravity: join(home, '.gemini', 'config', 'rules', 'hanster-AGENTS.md'),
     opencode: join(home, '.config', 'opencode', 'AGENTS.md'),
@@ -46,7 +48,65 @@ function agentHookTargets(home) {
     antigravity: join(home, '.gemini', 'config', 'hooks.json'),
     'claude-code': join(home, '.claude', 'settings.json'),
     codex: join(home, '.codex', 'hooks.json'),
+    opencode: join(home, '.config', 'opencode', 'plugins', 'hanster-guards.js'),
   };
+}
+
+function sameFile(a, b) {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
+// Finds a rule the user already wired another way, so the same text is never loaded twice.
+function findExistingRule(agent, home, src, dest) {
+  if (sameFile(dest, src)) return dest;
+  if (agent === 'antigravity' && existsSync(dirname(dest))) {
+    return readdirSync(dirname(dest)).map((name) => join(dirname(dest), name)).find((p) => sameFile(p, src));
+  }
+  const claudeMd = join(home, '.claude', 'CLAUDE.md');
+  if (agent === 'claude-code' && existsSync(claudeMd)) {
+    const imports = [...readFileSync(claudeMd, 'utf8').matchAll(/^@(\S+)/gm)].map((m) => m[1]);
+    const wired = imports.some((p) => sameFile(p.startsWith('~/') ? join(home, p.slice(2)) : resolve(dirname(claudeMd), p), src));
+    return wired ? claudeMd : undefined;
+  }
+  return undefined;
+}
+
+// Claude Code never loads ~/.claude/hanster-AGENTS.md, where earlier versions put the rule.
+function removeLegacyClaudeRule(home, repoRoot, { dryRun, actions }) {
+  const legacy = join(home, '.claude', 'hanster-AGENTS.md');
+  if (!pointsInto(legacy, repoRoot)) return;
+  actions.push({ op: 'unlink', dest: legacy });
+  if (!dryRun) unlinkSync(legacy);
+}
+
+// A one-line re-export instead of a symlink: Windows copies files when it cannot link, which would break the plugin's imports.
+function syncOpenCodePlugin(dest, repoRoot, { dryRun, uninstall, actions, backupRoot }) {
+  const target = pathToFileURL(join(repoRoot, 'hooks', 'opencode-guards.mjs')).href;
+  const next = `// Managed by Hanster Suite (scripts/install.mjs --with-hooks).\nexport { default } from ${JSON.stringify(target)};\n`;
+  const current = existsSync(dest) ? readFileSync(dest, 'utf8') : null;
+  if (uninstall) {
+    if (!current?.startsWith('// Managed by Hanster Suite')) return;
+    actions.push({ op: 'hooks-remove', dest });
+    if (!dryRun) unlinkSync(dest);
+    return;
+  }
+  if (current === next) {
+    actions.push({ op: 'ok', dest });
+    return;
+  }
+  const backup = current === null ? undefined : join(backupRoot, 'opencode', basename(dest));
+  actions.push({ op: 'hooks-upsert', dest, ...(backup ? { backup } : {}) });
+  if (dryRun) return;
+  if (backup) {
+    mkdirSync(dirname(backup), { recursive: true });
+    copyFileSync(dest, backup);
+  }
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, next, 'utf8');
 }
 
 const HANSTER_HOOK_RE = /hooks[\\/](session-context|guard-secrets|guard-delete-outside|guard-protected-push)\.mjs\b/;
@@ -56,6 +116,10 @@ function quoteCmd(nodeBin, scriptPath, extra = '') {
 }
 
 function syncAgentHooks(agent, dest, repoRoot, { dryRun, uninstall, actions, backupRoot, nodeBin }) {
+  if (agent === 'opencode') {
+    syncOpenCodePlugin(dest, repoRoot, { dryRun, uninstall, actions, backupRoot });
+    return;
+  }
   const existed = existsSync(dest);
   let originalRaw = '';
   let data = {};
@@ -81,7 +145,7 @@ function syncAgentHooks(agent, dest, repoRoot, { dryRun, uninstall, actions, bac
         SessionStart: [{ type: 'command', command: cmdSession, timeout: 10 }],
         PreToolUse: [
           {
-            matcher: 'run_command|read_file|write_file|edit_file|view_file',
+            matcher: 'run_command|read_file|write_file|edit_file|view_file|grep_search|write_to_file|replace_file_content|multi_replace_file_content',
             hooks: [{ type: 'command', command: cmdSecrets, timeout: 5 }],
           },
           {
@@ -283,6 +347,7 @@ export function runInstall({
         }
       }
       const ruleDest = ruleTargets[agent];
+      if (withGlobalRule && agent === 'claude-code') removeLegacyClaudeRule(home, repoRoot, { dryRun, actions });
       if (withGlobalRule && ruleDest && pointsInto(ruleDest, repoRoot)) {
         actions.push({ op: 'unlink', dest: ruleDest });
         if (!dryRun) unlinkSync(ruleDest);
@@ -303,8 +368,11 @@ export function runInstall({
     if (withGlobalRule) {
       const ruleSrc = join(repoRoot, 'rules', 'AGENTS.md');
       const ruleDest = ruleTargets[agent];
+      if (agent === 'claude-code') removeLegacyClaudeRule(home, repoRoot, { dryRun, actions });
       if (existsSync(ruleSrc) && ruleDest) {
-        ensureSymlink(ruleSrc, ruleDest, { dryRun, actions, backupRoot, agent });
+        const existing = findExistingRule(agent, home, ruleSrc, ruleDest);
+        if (existing) actions.push({ op: 'ok', dest: existing, src: ruleSrc });
+        else ensureSymlink(ruleSrc, ruleDest, { dryRun, actions, backupRoot, agent });
       }
     }
 

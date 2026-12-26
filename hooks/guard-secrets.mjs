@@ -15,11 +15,17 @@ const SENSITIVE_BASENAMES = [
   /^\.npmrc$/i,
   /^\.pypirc$/i,
   /\.(pem|p12|pfx|key)$/i,
+  /^oauth_creds\.json$/i,
+  /^antigravity-oauth-token$/i,
+  /^\.credentials\.json$/i,
 ];
 const SENSITIVE_PATHS = [
   /(^|[\\/])\.ssh([\\/]|$)/i,
   /(^|[\\/])\.aws[\\/]credentials\b/i,
   /(^|[\\/])\.gnupg([\\/]|$)/i,
+  // Path-scoped because a bare auth.json is often a harmless locale file.
+  /(^|[\\/])\.codex[\\/](.*[\\/])?auth\.json$/i,
+  /(^|[\\/])opencode[\\/](auth|service)\.json$/i,
 ];
 
 export function isSensitiveFilePath(rawPath) {
@@ -35,13 +41,19 @@ export function isSensitiveFilePath(rawPath) {
 }
 
 const READ_COMMAND_RE =
-  /\b(cat|head|tail|less|more|bat|sed|awk|grep|rg|strings|xxd|base64|cp|scp|curl|tar|zip|rsync|pbcopy|xclip|source|\.)\b/;
+  /\b(cat|head|tail|less|more|bat|sed|awk|grep|rg|strings|xxd|base64|jq|yq|nl|tac|od|hexdump|dd|cut|sort|diff|cp|scp|curl|tar|zip|rsync|pbcopy|xclip|source|\.)\b/;
 const KEYCHAIN_DUMP_RE = /\bsecurity\s+find-(?:generic|internet)-password\b[\s\S]*?(?:\s-w\b|-w\s)/;
 const TOKEN_RE = /(?:'[^']*'|"[^"]*"|[^\s|;&()<>`]+)/g;
 const SAFE_METADATA_ONLY_RE = /^\s*(ls|stat|test|\[)\b/;
 
+const PATCH_PATH_RE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
+
 export function checkSecretsEvent(ev) {
   if (!ev) return null;
+  if (ev.toolName === 'apply_patch') {
+    const target = [...ev.command.matchAll(PATCH_PATH_RE)].map((m) => m[1].trim()).find(isSensitiveFilePath);
+    return target ? checkSecretsEvent({ ...ev, toolName: 'Edit', command: '', filePath: target }) : null;
+  }
   if (isFileTool(ev.toolName) && isSensitiveFilePath(ev.filePath)) {
     return `Blocked by Hanster guard-secrets: direct access to sensitive file "${ev.filePath}" is denied. Inspect safe templates (.env.example) or ask the user to handle secrets directly.`;
   }

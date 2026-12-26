@@ -5,6 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import hansterGuards, { checkOpenCodeTool } from '../hooks/opencode-guards.mjs';
+import { checkDeleteOutsideEvent } from '../hooks/guard-delete-outside.mjs';
+import { checkProtectedPushEvent } from '../hooks/guard-protected-push.mjs';
+import { checkSecretsEvent } from '../hooks/guard-secrets.mjs';
 import { checkSuite } from './check-suite.mjs';
 import { buildCodebaseMap } from './codebase-map.mjs';
 import { runInstall } from './install.mjs';
@@ -12,9 +17,9 @@ import { runInstall } from './install.mjs';
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const results = [];
 
-function test(name, fn) {
+async function test(name, fn) {
   try {
-    fn();
+    await fn();
     results.push({ name, ok: true });
     console.log(`  PASS  ${name}`);
   } catch (err) {
@@ -34,7 +39,7 @@ function runHook(scriptRel, payload, envExtra = {}) {
 
 console.log('Running Hanster Suite tests...');
 
-test('check-suite invariants pass on repository', () => {
+await test('check-suite invariants pass on repository', () => {
   const res = checkSuite(REPO_ROOT);
   assert.equal(res.ok, true, `Errors:\n${res.errors.join('\n')}`);
   assert.deepEqual(res.shipped, [
@@ -44,7 +49,7 @@ test('check-suite invariants pass on repository', () => {
   ]);
 });
 
-test('codebase-map extracts multi-language symbols, prioritizes shared dirs, and skips tests/node_modules', () => {
+await test('codebase-map extracts multi-language symbols, prioritizes shared dirs, and skips tests/node_modules', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hanster-map-'));
   try {
     mkdirSync(join(dir, 'src/utils'), { recursive: true });
@@ -75,7 +80,7 @@ test('codebase-map extracts multi-language symbols, prioritizes shared dirs, and
   }
 });
 
-test('guard-secrets blocks sensitive files and allows safe templates in BOTH Antigravity and Claude/Codex protocols', () => {
+await test('guard-secrets blocks sensitive files and allows safe templates in BOTH Antigravity and Claude/Codex protocols', () => {
   // Antigravity Read .env -> deny
   const agyEnv = runHook('hooks/guard-secrets.mjs', {
     conversationId: 'c1',
@@ -143,7 +148,39 @@ test('guard-secrets blocks sensitive files and allows safe templates in BOTH Ant
   assert.deepEqual(malformed, {});
 });
 
-test('guard-delete-outside hard-denies catastrophic paths, asks on Antigravity/Claude (denies on Codex) for outside paths, and allows workspace/temp subpaths', () => {
+await test('guard-secrets protects agent login files, patches, and every file tool name, but not harmless auth.json files', () => {
+  const check = (toolName, fields) => checkSecretsEvent({ toolName, command: '', filePath: '', cwd: '/work/repo', ...fields });
+  for (const filePath of [
+    '/u/.codex/auth.json',
+    '/u/.codex/profiles/work/auth.json',
+    '/u/.gemini/oauth_creds.json',
+    '/u/.gemini/antigravity-cli/antigravity-oauth-token',
+    '/u/.claude/.credentials.json',
+    '/u/.local/share/opencode/auth.json',
+    '/u/.config/opencode/service.json',
+  ]) {
+    assert.ok(check('Read', { filePath }), `Expected deny for: ${filePath}`);
+    assert.ok(check('Bash', { command: `jq . ${filePath}` }), `Expected deny for: jq ${filePath}`);
+  }
+  for (const filePath of ['src/locales/en/auth.json', 'packages/api/service.json', '/u/.config/opencode/opencode.jsonc']) {
+    assert.equal(check('Read', { filePath }), null, `Expected allow for: ${filePath}`);
+  }
+  for (const tool of ['grep_search', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']) {
+    assert.ok(check(tool, { filePath: '/app/.env' }), `Expected deny for Antigravity tool: ${tool}`);
+  }
+  const patch = (file) => `*** Begin Patch\n*** Update File: ${file}\n@@\n-a\n+b\n*** End Patch`;
+  assert.ok(check('apply_patch', { command: patch('apps/web/.env.local') }));
+  assert.equal(check('apply_patch', { command: patch('docs/setup.md').replace('+b', '+copy .env.example to .env') }), null);
+
+  // OpenCode routes through the same check: shell, read/grep paths, and patches
+  assert.match(checkOpenCodeTool('shell', { command: 'cat .env' }, '/work/repo', {}), /guard-secrets/);
+  assert.match(checkOpenCodeTool('read', { path: '.env' }, '/work/repo', {}), /guard-secrets/);
+  assert.match(checkOpenCodeTool('grep', { pattern: 'KEY', path: '.env.local' }, '/work/repo', {}), /guard-secrets/);
+  assert.match(checkOpenCodeTool('patch', { patchText: patch('.env') }, '/work/repo', {}), /guard-secrets/);
+  assert.equal(checkOpenCodeTool('patch', { patchText: patch('.env.example') }, '/work/repo', {}), null);
+});
+
+await test('guard-delete-outside hard-denies catastrophic paths, asks on Claude (denies on Antigravity/Codex) for outside paths, and allows workspace/temp subpaths', () => {
   const ws = mkdtempSync(join(tmpdir(), 'hanster-ws-'));
   try {
     const catastrophic = ['rm -rf /', 'rm -rf ~', 'FOO=1 rm -rf ~', 'find / -name foo -delete', 'rm -rf .'];
@@ -170,7 +207,7 @@ test('guard-delete-outside hard-denies catastrophic paths, asks on Antigravity/C
         cwd: ws,
         toolCall: { name: 'run_command', args: { CommandLine: cmd } },
       });
-      assert.equal(agy.decision, 'force_ask', `Expected Antigravity force_ask for: ${cmd}`);
+      assert.equal(agy.decision, 'deny', `Expected Antigravity deny (force_ask is auto-approved there) for: ${cmd}`);
 
       const cc = runHook('hooks/guard-delete-outside.mjs', {
         cwd: ws,
@@ -213,7 +250,7 @@ test('guard-delete-outside hard-denies catastrophic paths, asks on Antigravity/C
   }
 });
 
-test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respects opt-in, and allows feature branches', () => {
+await test('guard-protected-push prompts on Claude, denies on Antigravity/Codex, respects opt-in, and allows feature branches', () => {
   const guarded = [
     'git push --force origin feat/x',
     'git push -f',
@@ -231,7 +268,7 @@ test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respe
       cwd: REPO_ROOT,
       toolCall: { name: 'run_command', args: { CommandLine: cmd } },
     });
-    assert.equal(agy.decision, 'force_ask', `Expected Antigravity force_ask for: ${cmd}`);
+    assert.equal(agy.decision, 'deny', `Expected Antigravity deny (force_ask is auto-approved there) for: ${cmd}`);
 
     const cc = runHook('hooks/guard-protected-push.mjs', {
       cwd: REPO_ROOT,
@@ -314,7 +351,81 @@ test('guard-protected-push prompts on Antigravity/Claude, denies on Codex, respe
   assert.deepEqual(mainOptIn, {});
 });
 
-test('session-context emits valid Antigravity and Claude/Codex payloads', () => {
+await test('guard-protected-push catches indirect spellings of a push to main without flagging feature work', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hanster-push-'));
+  try {
+    const onMain = join(root, 'on-main');
+    const onFeature = join(root, 'on-feature');
+    for (const [dir, branch] of [[onMain, 'main'], [onFeature, 'feat/x']]) {
+      execFileSync('git', ['init', '-q', '-b', branch, dir]);
+    }
+    const check = (command, cwd) => checkProtectedPushEvent({ toolName: 'Bash', command, cwd }, {});
+    for (const cmd of [
+      '/usr/bin/git push origin main',
+      '"git" push origin main',
+      '\\git push origin main',
+      'git --no-pager push origin main',
+      'git --git-dir .git -P push origin main',
+      'echo x | git push origin main',
+      'sleep 1 & git push origin main',
+      '(git push origin main)',
+      'out=$(git push origin main)',
+      'if true; then git push origin main; fi',
+      'timeout 30 git push origin main',
+      'sudo -u me git push origin main',
+      'git push -uf origin feat/x',
+      'git push --all origin',
+      `cd ${onMain} && git push`,
+      'git switch main && git push',
+      'git checkout main && git push origin HEAD',
+    ]) {
+      assert.ok(check(cmd, onFeature), `Expected guard for: ${cmd}`);
+    }
+    for (const cmd of ['git push 2>&1 | tail -5', 'git push origin 2>&1', 'git push origin HEAD', 'git push -o ci.skip origin']) {
+      assert.ok(check(cmd, onMain), `Expected guard on main for: ${cmd}`);
+      assert.equal(check(cmd, onFeature), null, `Expected allow on feature branch for: ${cmd}`);
+    }
+    for (const cmd of [
+      'git switch -c feat/y && git push -u origin feat/y',
+      'git switch -c feat/y && git push',
+      'git log main | head -3',
+      'git fetch origin main && git diff main 2>&1 | tail -5',
+      'git commit -m "do not git push origin main (ever)"',
+      'git push --follow-tags origin feat/x > /dev/null 2>&1',
+    ]) {
+      assert.equal(check(cmd, onMain), null, `Expected allow for: ${cmd}`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+await test('guard-delete-outside sees absolute rm, pipes, and subshells, and ignores redirect targets', () => {
+  const check = (command) => checkDeleteOutsideEvent({ toolName: 'Bash', command, cwd: '/work/repo' }, {})?.action;
+  for (const cmd of ['/bin/rm -rf /opt/x', 'echo y | rm -rf ../sibling', '(rm -rf ../sibling)', 'true & rm -rf ../sibling']) {
+    assert.equal(check(cmd), 'ask', `Expected ask for: ${cmd}`);
+  }
+  for (const cmd of ['rm -rf dist > /dev/null 2>&1', 'rm -f a.log 2>/dev/null | cat', 'find . \\( -name a -o -name b \\) -delete']) {
+    assert.equal(check(cmd), undefined, `Expected allow for: ${cmd}`);
+  }
+});
+
+await test('OpenCode plugin throws for guarded shell calls, leaves normal work alone, and fails open on odd input', async () => {
+  const ws = '/work/repo';
+  assert.match(checkOpenCodeTool('shell', { command: 'git push origin main' }, ws, {}), /guard-protected-push.*ask the user to run/s);
+  assert.match(checkOpenCodeTool('shell', { command: 'rm -rf x', workdir: '/' }, ws, {}), /delete outside workspace/);
+  assert.match(checkOpenCodeTool('shell', { command: 'rm -rf ~' }, ws, {}), /refusing to delete/);
+  assert.equal(checkOpenCodeTool('shell', { command: 'git push origin feat/x' }, ws, {}), null);
+  for (const input of [undefined, null, 'text', {}, { command: 7 }]) assert.equal(checkOpenCodeTool('shell', input, ws, {}), null);
+
+  let handler;
+  await hansterGuards.setup({ location: { directory: ws }, tool: { hook: async (name, fn) => { assert.equal(name, 'execute.before'); handler = fn; } } });
+  assert.throws(() => handler({ tool: 'shell', input: { command: 'git push --force origin feat/x' } }), /guard-protected-push/);
+  assert.doesNotThrow(() => handler({ tool: 'shell', input: { command: 'git status' } }));
+  assert.doesNotThrow(() => handler(undefined));
+});
+
+await test('session-context emits valid Antigravity and Claude/Codex payloads', () => {
   const agy = runHook('hooks/session-context.mjs', {
     conversationId: 'c1',
     cwd: REPO_ROOT,
@@ -328,7 +439,7 @@ test('session-context emits valid Antigravity and Claude/Codex payloads', () => 
   assert.match(cc.hookSpecificOutput?.additionalContext, /Codebase map/);
 });
 
-test('install.mjs roundtrip links all 4 agents, backs up existing files, preserves Tool Skills, and cleanly uninstalls', () => {
+await test('install.mjs roundtrip links all 4 agents, backs up existing files, preserves Tool Skills, and cleanly uninstalls', () => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'hanster-home-'));
   try {
     // Seed an external Tool Skill (ardia), an existing copied recast dir, and an existing global AGENTS.md
@@ -381,6 +492,9 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
     assert.ok(codexPreCmds.some((c) => c.includes('--client codex')), 'Codex hooks must include --client codex');
     const agyCfg = JSON.parse(readFileSync(join(fakeHome, '.gemini/config/hooks.json'), 'utf8'));
     assert.ok(agyCfg['orca-status'] && agyCfg['hanster-suite'], 'Antigravity hooks must preserve orca-status and add hanster-suite');
+    const openCodePlugin = join(fakeHome, '.config/opencode/plugins/hanster-guards.js');
+    assert.ok(readFileSync(openCodePlugin, 'utf8').includes(pathToFileURL(join(REPO_ROOT, 'hooks/opencode-guards.mjs')).href));
+    assert.equal(existsSync(join(fakeHome, '.claude/rules/hanster-AGENTS.md')), true, 'Claude Code only auto-loads user rules from ~/.claude/rules');
 
     // Backups must live outside agent skill scan directories (no *.bak inside ~/.agents/skills/)
     const skillEntries = readdirSync(join(fakeHome, '.agents/skills'));
@@ -405,12 +519,40 @@ test('install.mjs roundtrip links all 4 agents, backs up existing files, preserv
     assert.deepEqual(claudeAfterCmds, ['rtk hook claude']);
     const agyAfter = JSON.parse(readFileSync(join(fakeHome, '.gemini/config/hooks.json'), 'utf8'));
     assert.ok(agyAfter['orca-status'] && !agyAfter['hanster-suite']);
+    assert.equal(existsSync(openCodePlugin), false, 'Uninstall must remove the OpenCode guard plugin');
+    assert.equal(existsSync(join(fakeHome, '.claude/rules/hanster-AGENTS.md')), false);
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
   }
 });
 
-test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases, Keychain dumps, service accounts, and .ssh archives', () => {
+// Windows needs elevated rights for file symlinks, and this wiring only exists on machines that have them.
+if (process.platform !== 'win32') {
+  await test('install.mjs does not load the global rule twice when it is already wired, and removes the dead legacy link', () => {
+    const home = mkdtempSync(join(tmpdir(), 'hanster-wired-'));
+    try {
+      const rule = join(REPO_ROOT, 'rules/AGENTS.md');
+      const hub = join(home, '.agents/AGENTS.md');
+      for (const d of ['.agents', '.claude', '.codex', '.gemini/config/rules', '.config/opencode']) mkdirSync(join(home, d), { recursive: true });
+      symlinkSync(rule, hub);
+      for (const p of ['.codex/AGENTS.md', '.gemini/config/rules/AGENTS.md', '.config/opencode/AGENTS.md']) symlinkSync(hub, join(home, p));
+      writeFileSync(join(home, '.claude/CLAUDE.md'), '@~/.agents/AGENTS.md\n@RTK.md\n');
+      symlinkSync(rule, join(home, '.claude/hanster-AGENTS.md'));
+
+      const { actions } = runInstall({ home, withGlobalRule: true });
+      assert.deepEqual(
+        actions.filter((a) => !a.dest.includes('skills/')).map((a) => a.op).sort(),
+        ['ok', 'ok', 'ok', 'ok', 'unlink']
+      );
+      assert.equal(existsSync(join(home, '.claude/rules/hanster-AGENTS.md')), false);
+      assert.equal(existsSync(join(home, '.gemini/config/rules/hanster-AGENTS.md')), false);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}
+
+await test('guard-secrets catches Antigravity TargetFile/AbsolutePath aliases, Keychain dumps, service accounts, and .ssh archives', () => {
   const agyTargetFile = runHook('hooks/guard-secrets.mjs', {
     conversationId: 'c2',
     cwd: REPO_ROOT,
