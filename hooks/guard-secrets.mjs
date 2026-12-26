@@ -2,7 +2,9 @@
 // PreToolUse guardrail: blocks reading or printing dotenv files, SSH private keys, and credential files.
 // Safe template files (.env.example, .env.sample, .env.template, .env.dist) remain allowed.
 import { basename, resolve } from 'node:path';
-import { emitAllow, emitDeny, isFileTool, isShellTool, parseEvent, readHookPayload } from './lib.mjs';
+import {
+  emitAllow, emitDeny, isFileTool, isShellTool, parseEvent, readHookPayload, splitShellSegments, unwrapCommandTokens,
+} from './lib.mjs';
 
 const SAFE_ENV_NAMES = /^\.env\.(example|sample|template|dist|schema)$/i;
 const SAFE_SSH_FILES = /(^|[\\/])\.ssh[\\/](config|known_hosts|authorized_keys|.*\.pub)$/i;
@@ -15,11 +17,17 @@ const SENSITIVE_BASENAMES = [
   /^\.npmrc$/i,
   /^\.pypirc$/i,
   /\.(pem|p12|pfx|key)$/i,
+  /^oauth_creds\.json$/i,
+  /^antigravity-oauth-token$/i,
+  /^\.credentials\.json$/i,
 ];
 const SENSITIVE_PATHS = [
   /(^|[\\/])\.ssh([\\/]|$)/i,
   /(^|[\\/])\.aws[\\/]credentials\b/i,
   /(^|[\\/])\.gnupg([\\/]|$)/i,
+  // Path-scoped because a bare auth.json is often a harmless locale file.
+  /(^|[\\/])\.codex[\\/](.*[\\/])?auth\.json$/i,
+  /(^|[\\/])opencode[\\/](auth|service)\.json$/i,
 ];
 
 export function isSensitiveFilePath(rawPath) {
@@ -35,13 +43,66 @@ export function isSensitiveFilePath(rawPath) {
 }
 
 const READ_COMMAND_RE =
-  /\b(cat|head|tail|less|more|bat|sed|awk|grep|rg|strings|xxd|base64|cp|scp|curl|tar|zip|rsync|pbcopy|xclip|source|\.)\b/;
+  /\b(cat|head|tail|less|more|bat|sed|awk|grep|rg|strings|xxd|base64|jq|yq|nl|tac|od|hexdump|dd|cut|sort|diff|cp|scp|curl|tar|zip|rsync|pbcopy|xclip|source|\.)\b/;
 const KEYCHAIN_DUMP_RE = /\bsecurity\s+find-(?:generic|internet)-password\b[\s\S]*?(?:\s-w\b|-w\s)/;
 const TOKEN_RE = /(?:'[^']*'|"[^"]*"|[^\s|;&()<>`]+)/g;
 const SAFE_METADATA_ONLY_RE = /^\s*(ls|stat|test|\[)\b/;
 
+// A jq field such as `.licenseInfo.key` looks like a private key file, but a jq filter cannot open files.
+// Only the filter word itself is dropped, so every file argument, redirect, and other command is still checked.
+const SHELL_WORD_RE = /(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\])+/g;
+const JQ_OPTION_VALUES = { '--arg': 2, '--argjson': 2, '--slurpfile': 2, '--rawfile': 2, '--indent': 1, '--library-path': 1, '-L': 1 };
+
+function findJqFilter(words) {
+  const [name, ...args] = unwrapCommandTokens(words);
+  if (name === 'gh') {
+    const i = args.findIndex((w) => /^(--jq|-q)$/.test(w));
+    return i >= 0 ? args[i + 1] : args.find((w) => w.startsWith('--jq='));
+  }
+  if (name !== 'jq' || args.some((w) => /^(--from-file|-[A-Za-z]*f[A-Za-z]*)$/.test(w))) return undefined;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--') return args[i + 1];
+    if (!args[i].startsWith('-')) return args[i];
+    i += JQ_OPTION_VALUES[args[i]] || 0;
+  }
+  return undefined;
+}
+
+function dropJqFilters(command) {
+  return splitShellSegments(command)
+    .map((segment) => {
+      const words = segment.match(SHELL_WORD_RE) || [];
+      const filter = findJqFilter(words);
+      // Outside single quotes the shell can still run `$(cat server.key)` inside the filter.
+      if (!filter || /\$\(|`/.test(filter.replace(/'[^']*'/g, ''))) return segment;
+      words.splice(words.indexOf(filter), 1);
+      return words.join(' ');
+    })
+    .join('\n');
+}
+
+// `cat > note.md <<'EOF'` writes text and reads nothing: the quoted delimiter stops the shell from expanding the
+// body. Anything less exact, or a later command that could run the file, keeps the body checked.
+const WRITE_NOTE_RE = /^cat\s*>>?\s*(['"]?)[^\s'"|;&<>$`()#]+\.(?:md|markdown|txt|rst)\1$/i;
+const COULD_RUN_FILE_RE = /\b(?:sh|bash|zsh|source|eval|exec|xargs|python3?|node|ruby|perl|chmod)\b|(?:^|\s)\.\s/;
+
+function dropNoteBody(command) {
+  const [header, ...lines] = command.split('\n');
+  const tag = header.match(/(?<!<)<<-?\s*(['"])(\w+)\1/);
+  if (!tag || !WRITE_NOTE_RE.test(header.replace(tag[0], '').trim())) return command;
+  const end = lines.findIndex((line) => line.trim() === tag[2]);
+  const after = lines.slice(end + 1).join('\n');
+  return end < 0 || COULD_RUN_FILE_RE.test(after) ? command : `${header}\n${after}`;
+}
+
+const PATCH_PATH_RE =/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;
+
 export function checkSecretsEvent(ev) {
   if (!ev) return null;
+  if (ev.toolName === 'apply_patch') {
+    const target = [...ev.command.matchAll(PATCH_PATH_RE)].map((m) => m[1].trim()).find(isSensitiveFilePath);
+    return target ? checkSecretsEvent({ ...ev, toolName: 'Edit', command: '', filePath: target }) : null;
+  }
   if (isFileTool(ev.toolName) && isSensitiveFilePath(ev.filePath)) {
     return `Blocked by Hanster guard-secrets: direct access to sensitive file "${ev.filePath}" is denied. Inspect safe templates (.env.example) or ask the user to handle secrets directly.`;
   }
@@ -54,7 +115,7 @@ export function checkSecretsEvent(ev) {
     if (!READ_COMMAND_RE.test(cmd) && !/<[\s]*[^\s]/.test(cmd) && !/\b(python|python3|node|ruby|perl)\b/.test(cmd)) {
       return null;
     }
-    const tokens = cmd.match(TOKEN_RE) || [];
+    const tokens = dropJqFilters(dropNoteBody(cmd)).match(TOKEN_RE) || [];
     for (const tok of tokens) {
       // Also split quoted strings on whitespace and punctuation so `bash -c "cat .env"` and `python3 -c "open('.env')"` cannot bypass tokenization.
       const subParts = tok.split(/[\s'"()\[\],`]+/).filter(Boolean);

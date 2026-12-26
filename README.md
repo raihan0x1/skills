@@ -82,7 +82,7 @@ Short standing principles and mechanical safety checks stay outside the skill me
 
 - [`rules/AGENTS.md`](./rules/AGENTS.md) — compact global standing rules (smallest-complete-change ladder, `shortcut:` debt convention, evidence-first debugging, Stop Points + Unattended / AFK Runs).
 - [`scripts/codebase-map.mjs`](./scripts/codebase-map.mjs) — zero-dependency `<2KB` symbol map so agents reuse existing helpers before writing new code.
-- [`hooks/`](./hooks/) — fail-open dual-protocol (Claude Code / Codex + Antigravity) guard hooks: hard `deny` on secret/Keychain reads (`guard-secrets.mjs`) and catastrophic root/home deletes; interactive `ask` on Antigravity/Claude (`deny` on Codex) for out-of-workspace deletes (`guard-delete-outside.mjs`) and main/force pushes (`guard-protected-push.mjs`), with transparent wrapper unwrapping (`rtk`, `sudo`, `env`).
+- [`hooks/`](./hooks/) — fail-open guard hooks for all four agents (OpenCode through the `opencode-guards.mjs` plugin): hard `deny` on secret/Keychain reads (`guard-secrets.mjs`) and catastrophic root/home deletes; interactive `ask` on Claude Code (`deny` on Codex, Antigravity, and OpenCode) for out-of-workspace deletes (`guard-delete-outside.mjs`) and main/force pushes (`guard-protected-push.mjs`), with transparent wrapper unwrapping (`rtk`, `sudo`, `env`).
 - [`guides/`](./guides/) — on-demand Stack Guides (`typescript-react.md`, `python.md`, `postgres-supabase.md`, `rust.md`) loaded only when touching that stack, adding zero entries to the global skill menu.
 
 ## Recast
@@ -128,7 +128,7 @@ Recast originates visual systems, asymmetric layouts and data-bound centerpieces
 - **Claude Code** — `.claude-plugin/plugin.json` + `.claude-plugin/marketplace.json` (auto-updates from GitHub), or symlinks in `~/.claude/skills/`.
 - **Codex** — `.codex-plugin/plugin.json` + `.agents/plugins/marketplace.json` (auto-updates at startup), or symlinks in `~/.agents/skills/`.
 - **Antigravity** — root `plugin.json` + `rules/AGENTS.md` + `hooks.json` + `skills/` (`agy plugin install`), or symlinks in `~/.gemini/config/skills/`.
-- **OpenCode** — symlinks in `~/.config/opencode/skills/` or `npx skills add raihan0x1/hanster`.
+- **OpenCode** — symlinks in `~/.config/opencode/skills/` or `npx skills add raihan0x1/hanster`; guards load from `~/.config/opencode/plugins/hanster-guards.js` (`install.mjs --with-hooks`).
 
 All 7 Orchestrator skills (`/ask-hanster`, `/setup-hanster`, `/compass`, `/slice`, `/launch`, `/checkup`, `/evolve`) set `disable-model-invocation: true` and `agents/openai.yaml` `allow_implicit_invocation: false`, keeping standing context overhead at zero until invoked.
 

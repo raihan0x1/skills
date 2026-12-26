@@ -1,4 +1,4 @@
-// Shared dual-protocol I/O helper for Hanster Suite hooks (Claude Code / Codex + Antigravity).
+// Shared I/O and shell-parsing helpers for Hanster Suite hooks (Claude Code, Codex, Antigravity, OpenCode).
 // Fail-open on malformed stdin or internal error so a hook defect never bricks unrelated work.
 import { readFileSync } from 'node:fs';
 
@@ -56,7 +56,9 @@ export function parseEvent(payload, env = process.env) {
             ? args.AbsolutePath
             : typeof args.TargetFile === 'string'
               ? args.TargetFile
-              : '',
+              : typeof args.SearchPath === 'string'
+                ? args.SearchPath
+                : '',
       cwd:
         typeof payload.cwd === 'string' && payload.cwd
           ? payload.cwd
@@ -113,10 +115,17 @@ export function splitShellSegments(command) {
         buf = '';
         continue;
       }
-      if ((ch === '&' && next === '&') || (ch === '|' && next === '|')) {
+      // Pipes, background jobs, and subshells each start a new command; `2>&1`, `&>` and `>|` are redirects.
+      const isRedirect = command[i - 1] === '>' || (ch === '&' && next === '>');
+      if ((ch === '&' || ch === '|') && !isRedirect) {
         if (buf.trim()) segments.push(buf.trim());
         buf = '';
-        i++;
+        if (next === ch) i++;
+        continue;
+      }
+      if (ch === '(' || ch === ')' || ch === '`') {
+        if (buf.trim()) segments.push(buf.trim());
+        buf = '';
         continue;
       }
     }
@@ -126,13 +135,35 @@ export function splitShellSegments(command) {
   return segments;
 }
 
-const TRANSPARENT_WRAPPERS = new Set(['rtk', 'sudo', 'env', 'command', 'time', 'nice', 'nohup']);
+const TRANSPARENT_WRAPPERS = new Set([
+  'rtk', 'sudo', 'env', 'command', 'exec', 'time', 'timeout', 'nice', 'nohup', 'xargs',
+]);
+const SHELL_KEYWORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '{', '!']);
+const WRAPPER_OPTION_WITH_VALUE = /^-[uUgCsI]$/;
 
-export function unwrapCommandTokens(rawTokens) {
+// An absolute path, quotes, or a leading backslash still run the same program.
+function commandName(token) {
+  return token.replace(/^['"\\]+|['"]+$/g, '').replace(/^.*\//, '');
+}
+
+function dropRedirects(tokens) {
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (/^(\d*|&)[<>]/.test(tokens[i])) {
+      if (/^(\d*|&)[<>]+[|&]?$/.test(tokens[i])) i++;
+      continue;
+    }
+    out.push(tokens[i]);
+  }
+  return out;
+}
+
+export function unwrapCommandTokens(quotedTokens) {
+  const rawTokens = dropRedirects(quotedTokens);
   let i = 0;
   while (i < rawTokens.length) {
-    const tok = rawTokens[i];
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) {
+    const tok = commandName(rawTokens[i]);
+    if (SHELL_KEYWORDS.has(rawTokens[i]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(rawTokens[i])) {
       i++;
       continue;
     }
@@ -142,12 +173,16 @@ export function unwrapCommandTokens(rawTokens) {
     }
     if (TRANSPARENT_WRAPPERS.has(tok)) {
       i++;
-      while (i < rawTokens.length && rawTokens[i].startsWith('-')) i++;
+      while (i < rawTokens.length && /^(-|\d+(\.\d+)?[smhd]?$)/.test(rawTokens[i])) {
+        i += WRAPPER_OPTION_WITH_VALUE.test(rawTokens[i]) ? 2 : 1;
+      }
       continue;
     }
     break;
   }
-  return rawTokens.slice(i);
+  const rest = rawTokens.slice(i);
+  if (rest.length) rest[0] = commandName(rest[0]);
+  return rest;
 }
 
 export function isShellTool(toolName) {
@@ -155,7 +190,9 @@ export function isShellTool(toolName) {
 }
 
 export function isFileTool(toolName) {
-  return /^(Read|Write|Edit|MultiEdit|read_file|write_file|edit_file|view_file)$/i.test(toolName);
+  return /^(Read|Write|Edit|MultiEdit|read_file|write_file|edit_file|view_file|grep_search|write_to_file|replace_file_content|multi_replace_file_content)$/i.test(
+    toolName
+  );
 }
 
 export function emitDeny(isAntigravity, reason) {
@@ -174,19 +211,22 @@ export function emitDeny(isAntigravity, reason) {
   );
 }
 
-// Interactive confirmation prompt: Antigravity uses force_ask, Claude Code uses ask,
-// and Codex falls back to deny (Codex CLI does not support PreToolUse "ask" and would fail open).
+// Only Claude Code reliably shows a hook confirmation. Codex does not support PreToolUse "ask", OpenCode
+// plugins can only block, and Antigravity auto-approves force_ask under --dangerously-skip-permissions.
+export function denyInsteadOfAsk(reason) {
+  return `${reason} This agent cannot show a confirmation prompt, so do not retry or work around it: ask the user to run the command themselves.`;
+}
+
 export function emitAsk(ev, reason) {
-  if (ev?.isAntigravity) {
-    process.stdout.write(`${JSON.stringify({ decision: 'force_ask', reason })}\n`);
+  if (ev?.isAntigravity || ev?.isCodex) {
+    emitDeny(ev.isAntigravity, denyInsteadOfAsk(reason));
     return;
   }
-  const decision = ev?.isCodex ? 'deny' : 'ask';
   process.stdout.write(
     `${JSON.stringify({
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
-        permissionDecision: decision,
+        permissionDecision: 'ask',
         permissionDecisionReason: reason,
       },
     })}\n`

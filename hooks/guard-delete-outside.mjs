@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PreToolUse guardrail: hard-blocks root/home/workspace deletes and prompts user confirmation before deleting outside the workspace.
+// PreToolUse guardrail: hard-blocks root/home/workspace deletes; asks (Claude Code) or blocks (other agents) for deletes outside the workspace.
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, normalize, parse, relative, resolve } from 'node:path';
 import { emitAllow, emitAsk, emitDeny, isShellTool, parseEvent, readHookPayload, splitShellSegments, unwrapCommandTokens } from './lib.mjs';
@@ -81,7 +81,7 @@ export function checkDeleteOutsideEvent(ev, env = process.env, depth = 0) {
         if (!allowOutside && !isInside(workspace, abs) && !isExplicitTempSubpath(raw, abs)) {
           return {
             action: 'ask',
-            reason: `Confirm delete outside workspace: "${raw}" resolves to "${abs}" (outside "${workspace}"). Approve to continue or re-run with HANSTER_ALLOW_OUTSIDE_DELETE=1 after user confirmation.`,
+            reason: `Confirm delete outside workspace: "${raw}" resolves to "${abs}" (outside "${workspace}").`,
           };
         }
       }
@@ -90,7 +90,8 @@ export function checkDeleteOutsideEvent(ev, env = process.env, depth = 0) {
     if (tokens[0] === 'find' && tokens.includes('-delete')) {
       const paths = [];
       for (const tok of tokens.slice(1)) {
-        if (tok.startsWith('-') || tok === '(' || tok === '!') break;
+        // `\\(` is a find operator, but Windows would resolve it as a path at the drive root.
+        if (/^(-|\\?[(!])/.test(tok)) break;
         paths.push(tok);
       }
       const checkList = paths.length ? paths : ['.'];
